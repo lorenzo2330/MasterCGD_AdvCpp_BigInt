@@ -1,8 +1,12 @@
+// ReSharper disable CppCompileTimeConstantCanBeReplacedWithBooleanConstant
+// ReSharper disable CppClangTidyModernizeUseBoolLiterals
 #include <iostream>
 
 #include "BigInt.h"
 
-static void PrintInput()
+namespace
+{
+[[maybe_unused]] static void PrintInput()
 {
     BigInt b1("-145");
     std::cout << "b1 (-145) -> ";
@@ -33,7 +37,7 @@ static void PrintInput()
     std::cout << '\n';
 }
 
-static void PrintEqualsOrLowerThan()
+[[maybe_unused]] static void PrintEqualsOrLowerThan()
 {
     BigInt b1("42");
     BigInt b2("000042");
@@ -125,7 +129,7 @@ static void PrintEqualsOrLowerThan()
     std::cout << '\n';
 }
 
-static void PrintComparisonOperator()
+[[maybe_unused]] static void PrintComparisonOperator()
 {
     BigInt b1("-4");
     BigInt b2("3");
@@ -159,7 +163,7 @@ static void PrintComparisonOperator()
     if (b5 >= b6) { b5.Print(); std::cout << " >= "; b6.Print(); std::cout << '\n'; }
 }
 
-static void PrintSumOperator()
+[[maybe_unused]] static void PrintSumOperator()
 {
     BigInt b1("758");
     BigInt b2("467");
@@ -210,7 +214,7 @@ static void PrintSumOperator()
     std::cout << '\n' << '\n';
 }
 
-static void PrintNegativeAndSubtractOperator()
+[[maybe_unused]] static void PrintNegativeAndSubtractOperator()
 {
     BigInt b1("5");
     BigInt b2("3");
@@ -274,9 +278,9 @@ static void PrintNegativeAndSubtractOperator()
     std::cout << '\n' << '\n';
 }
 
-static void PrintMultiplicationOperator()
+[[maybe_unused]] static void PrintMultiplicationOperator()
 {
-    if (1)
+    if constexpr (1)
     {
         BigInt b1("12");
         BigInt b2("34");
@@ -361,7 +365,7 @@ static void PrintMultiplicationOperator()
     
 }
 
-static void PrintDivisionOperator()
+[[maybe_unused]] static void PrintDivisionOperator()
 {
     if (1)
     {
@@ -559,7 +563,7 @@ static void PrintDivisionOperator()
     }
 }
 
-static void PrintModuleOperator()
+[[maybe_unused]] static void PrintModuleOperator()
 {
     if (1)
     {
@@ -659,7 +663,7 @@ static void PrintModuleOperator()
     
 }
 
-static void PrintCompositeOperator()
+[[maybe_unused]] static void PrintCompositeOperator()
 {
     if (1)
     {
@@ -754,7 +758,7 @@ static void PrintCompositeOperator()
     }
 }
 
-static void PrintIncrementDecrementOperator()
+[[maybe_unused]] static void PrintIncrementDecrementOperator()
 {
     if (1)
     {
@@ -785,7 +789,7 @@ static void PrintIncrementDecrementOperator()
     }
 }
 
-static void PrintOutputStreamOperator()
+[[maybe_unused]] static void PrintOutputStreamOperator()
 {
     if constexpr (true)
     {
@@ -820,7 +824,7 @@ static void PrintOutputStreamOperator()
     }
 }
 
-static void PrintInputStreamOperator()
+[[maybe_unused]] static void PrintInputStreamOperator()
 {
     while (true)
     {
@@ -843,7 +847,7 @@ static void PrintInputStreamOperator()
     }
 }
 
-static void PrintConversion()
+[[maybe_unused]] static void PrintConversion()
 {
     if (1)
     {
@@ -884,7 +888,7 @@ static void PrintConversion()
     }
 }
 
-static void PrintBitwiseOperator()
+[[maybe_unused]] static void PrintBitwiseOperator()
 {
     if (1)
     {
@@ -1005,7 +1009,7 @@ static void PrintBitwiseOperator()
     }
 }
 
-static void PrintUnaryBitwise()
+[[maybe_unused]] static void PrintUnaryBitwise()
 {
     if (1)
     {
@@ -1056,7 +1060,7 @@ static void PrintUnaryBitwise()
     }
 }
 
-static void PrintLeftShiftOperator()
+[[maybe_unused]] static void PrintLeftShiftOperator()
 {
     if (1)
     {
@@ -1119,7 +1123,7 @@ static void PrintLeftShiftOperator()
     }
 }
 
-static void PrintRightShiftOperator()
+[[maybe_unused]] static void PrintRightShiftOperator()
 {
     if (1)
     {
@@ -1203,7 +1207,7 @@ static void PrintRightShiftOperator()
     }
 }
 
-static void PrintLeftRightShifOperator()
+[[maybe_unused]] static void PrintLeftRightShifOperator()
 {
     if (1)
     {
@@ -1242,7 +1246,7 @@ static void PrintLeftRightShifOperator()
     }
 }
 
-static void PrintComplementTwo()
+[[maybe_unused]] static void PrintComplementTwo()
 {
     if (1)
     {
@@ -1269,10 +1273,12 @@ static void PrintComplementTwo()
     }
 }
 
+}
+
 int main() {
     std::cout << "Hello, World!\n";
     
-    PrintComplementTwo();
+    
     
     return 0;
 }

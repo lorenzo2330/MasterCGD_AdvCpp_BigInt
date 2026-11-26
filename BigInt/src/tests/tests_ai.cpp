@@ -1,22 +1,22 @@
-#include "BigInt.h"
-#include <iostream>
+#include "test_common.h"
 #include <random>
 #include <sstream>
 #include <stdexcept>
 
-static int g_checks = 0, g_failed = 0;
+#undef CHECK
+#undef CHECK_EQ
+#undef CHECK_THROWS
 
-#define CHECK(cond) do { ++g_checks; if (!(cond)) { ++g_failed; \
-    std::cerr << "FAIL " << __FILE__ << ":" << __LINE__ << "  " #cond "\n"; } } while (0)
-#define CHECK_EQ(a, b) do { ++g_checks; if (!((a) == (b))) { ++g_failed; \
-    std::cerr << "FAIL " << __FILE__ << ":" << __LINE__ << "  " #a " == " #b "  (got " << (a) << ", expected " << (b) << ")\n"; } } while (0)
-#define CHECK_THROWS(expr) do { ++g_checks; bool t = false; try { (void)(expr); } catch (const std::exception&) { t = true; } \
-    if (!t) { ++g_failed; std::cerr << "FAIL " << __FILE__ << ":" << __LINE__ << "  expected exception: " #expr "\n"; } } while (0)
+#define CHECK(cond) T_CHECK(cond)
+#define CHECK_EQ(a, b) T_CHECK_EQ((a), (b))
+#define CHECK_THROWS(expr) T_CHECK_THROWS(expr)
 
-static BigInt B(long long v) { return BigInt(std::to_string(v)); }
-static BigInt B(const std::string& s) { return BigInt(s); }
+namespace {
 
-static void TestRepresentation()
+BigInt B(long long v) { return BigInt(std::to_string(v)); }
+BigInt B(const std::string& s) { return BigInt(s); }
+
+void TestRepresentation()
 {
     CHECK_EQ(BigInt().ToString(), std::string("0"));
     CHECK_EQ(B("-0").ToString(), std::string("0"));          // niente zero negativo
@@ -34,7 +34,7 @@ static void TestRepresentation()
     std::istringstream is("-314"); BigInt r; is >> r; CHECK_EQ(r.ToString(), std::string("-314"));
 }
 
-static void TestIdiomatic()
+void TestIdiomatic()
 {
     BigInt x = B("10"), y = B("3");
     CHECK_EQ((x + y).ToString(), std::string("13"));
@@ -46,7 +46,7 @@ static void TestIdiomatic()
     CHECK_EQ(std::string(B("-8")), std::string("-8"));
 }
 
-static void TestArithmeticAgainstBuiltin()
+void TestArithmeticAgainstBuiltin()
 {
     std::mt19937_64 rng(12345);
     std::uniform_int_distribution<long long> dist(-1000000000LL, 1000000000LL);
@@ -74,7 +74,7 @@ static void TestArithmeticAgainstBuiltin()
     }
 }
 
-static void TestSpecialCases()
+void TestSpecialCases()
 {
     CHECK_THROWS(B("5") / B("0"));
     CHECK_THROWS(B("5") % B("0"));
@@ -90,7 +90,7 @@ static void TestSpecialCases()
              std::string("1219326311370217952237463801111263526900"));
 }
 
-static std::string RandomDecimal(std::mt19937_64& rng, std::size_t maxDigits)
+std::string RandomDecimal(std::mt19937_64& rng, std::size_t maxDigits)
 {
     std::size_t len = 1 + rng() % maxDigits;
     std::string s;
@@ -100,7 +100,7 @@ static std::string RandomDecimal(std::mt19937_64& rng, std::size_t maxDigits)
     return s;
 }
 
-static void TestBigIdentities()
+void TestBigIdentities()
 {
     std::mt19937_64 rng(777);
     for (int i = 0; i < 100; ++i)
@@ -119,7 +119,7 @@ static void TestBigIdentities()
     }
 }
 
-static void TestPow()
+void TestPow()
 {
     CHECK_EQ(B("2").Pow(0).ToString(), std::string("1"));
     CHECK_EQ(B("0").Pow(0).ToString(), std::string("1"));
@@ -140,7 +140,7 @@ static void TestPow()
     }
 }
 
-static void TestTwosComplement()
+void TestTwosComplement()
 {
     CHECK_THROWS(BigInt::ToFixedComplementTwo(B("200"), 8));
     CHECK_THROWS(BigInt::ToFixedComplementTwo(B("-129"), 8));
@@ -151,7 +151,9 @@ static void TestTwosComplement()
         CHECK_EQ(BigInt::FromFixedComplementTwo(BigInt::ToFixedComplementTwo(B(v), 12)), B(v));
 }
 
-int main()
+} // namespace
+
+void RunAiTests()
 {
     TestRepresentation();
     TestIdiomatic();
@@ -160,6 +162,4 @@ int main()
     TestBigIdentities();
     TestPow();
     TestTwosComplement();
-    std::cout << (g_failed ? "FAILED" : "OK") << ": " << g_checks - g_failed << "/" << g_checks << " checks passed\n";
-    return g_failed ? 1 : 0;
 }
