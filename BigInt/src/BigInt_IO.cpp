@@ -1,18 +1,24 @@
 #include "BigInt.h"
 
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 
 std::string BigInt::ToString() const
 {
     std::string result;
-    result.reserve(magnitude.size() + 1);
+    result.reserve(magnitude.size() * BASE_DIGITS + 1);
     
     if (sign) { result.push_back('-'); }
-    
-    for (std::size_t i = magnitude.size(); i > 0; --i)
+
+    result += std::to_string(magnitude.back());
+
+    for (std::size_t i = magnitude.size() - 1; i > 0; --i)
     {
-        result.push_back(static_cast<char>(magnitude[i - 1] + '0'));
+        std::string chunk = std::to_string(magnitude[i - 1]);
+        result.append(BASE_DIGITS - chunk.size(), '0');
+        result += chunk;
     }
     
     return result;
@@ -26,15 +32,22 @@ BigInt::operator std::string() const
 void BigInt::Print() const
 {
     if (sign) { std::cout << '-'; } else { std::cout << '+'; }
-    for (std::size_t i = magnitude.size(); i > 0; i--) { std::cout << static_cast<unsigned char>(magnitude[i - 1] + '0'); }
+    std::cout << magnitude.back();
+
+    const char prevFill = std::cout.fill('0');
+    for (std::size_t i = magnitude.size() - 1; i > 0; --i)
+    {
+        std::cout << std::setw(static_cast<int>(BASE_DIGITS)) << magnitude[i - 1];
+    }
+    std::cout.fill(prevFill);
 }
 
 void BigInt::PrintMagnitude(bool endl /* = true*/) const
 {
     std::cout << "Magnitude: { ";
-    for (std::size_t i = 0; i < magnitude.size(); i++)
+    for (std::size_t i = 0; i < magnitude.size(); ++i)
     {
-        std::cout << static_cast<unsigned char>(magnitude[i] + '0');
+        std::cout << magnitude[i];
         if (i != magnitude.size() - 1)
         {
             std::cout << ", ";

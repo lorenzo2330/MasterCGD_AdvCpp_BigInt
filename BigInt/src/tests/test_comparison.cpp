@@ -62,4 +62,11 @@ void RunComparisonTests()
     T_CHECK(!(c5 <= c6));
     T_CHECK(c5 > c6);
     T_CHECK(c5 >= c6);
+
+    // Confronti attorno ai confini di BASE (10^9) e numeri multi-limb con limb alti uguali
+    T_CHECK(BigInt("999999999") < BigInt("1000000000"));
+    T_CHECK(BigInt("-1000000000") < BigInt("-999999999"));
+    T_CHECK(BigInt("1000000000000000001") < BigInt("1000000000000000002"));
+    T_CHECK(BigInt("-1000000000000000002") < BigInt("-1000000000000000001"));
+    T_CHECK(BigInt("1000000000000000001") == BigInt("0001000000000000000001"));
 }

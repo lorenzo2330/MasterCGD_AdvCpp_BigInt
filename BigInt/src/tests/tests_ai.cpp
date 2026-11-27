@@ -1,4 +1,5 @@
 #include "test_common.h"
+#include <climits>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -13,12 +14,15 @@
 
 namespace {
 
-BigInt B(long long v) { return BigInt(std::to_string(v)); }
+BigInt B(long long v) { return BigInt(v); }
 BigInt B(const std::string& s) { return BigInt(s); }
 
 void TestRepresentation()
 {
     CHECK_EQ(BigInt().ToString(), std::string("0"));
+    CHECK_EQ(B(0LL).ToString(), std::string("0"));
+    CHECK_EQ(B(LLONG_MAX).ToString(), std::to_string(LLONG_MAX));
+    CHECK_EQ(B(LLONG_MIN).ToString(), std::to_string(LLONG_MIN));
     CHECK_EQ(B("-0").ToString(), std::string("0"));          // niente zero negativo
     CHECK_EQ(B("+007").ToString(), std::string("7"));        // zeri iniziali eliminati
     CHECK_EQ(B("-12345678901234567890").ToString(), std::string("-12345678901234567890"));

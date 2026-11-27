@@ -1,22 +1,30 @@
 #pragma once
-#include <string>
+#include <cstdint>
 #include <ostream>
+#include <string>
 #include <vector>
 
 class BigInt
 {
+    static constexpr std::uint32_t BASE = 1000000000u; //10^9
+    static constexpr std::size_t BASE_DIGITS = 9;
+
     bool sign;
-    std::vector<unsigned char> magnitude;
+    std::vector<std::uint32_t> magnitude;
     
     //Helper - Magnitude
-    static bool CompareMagnitudeLT(const std::vector<unsigned char>& first, const std::vector<unsigned char>& second);
-    static std::vector<unsigned char> AddOnlyMagnitude(const std::vector<unsigned char>& m1, const std::vector<unsigned char>& m2);
-    static std::vector<unsigned char> SubtractOnlyMagnitude(const std::vector<unsigned char>& greater, const std::vector<unsigned char>& lower);
+    static bool CompareMagnitudeLT(const std::vector<std::uint32_t>& first, const std::vector<std::uint32_t>& second);
+    static std::vector<std::uint32_t> AddOnlyMagnitude(const std::vector<std::uint32_t>& m1, const std::vector<std::uint32_t>& m2);
+    static std::vector<std::uint32_t> SubtractOnlyMagnitude(const std::vector<std::uint32_t>& greater, const std::vector<std::uint32_t>& lower);
+    static void AddOneToMagnitude(std::vector<std::uint32_t>& mag);
+    static void SubtractOneFromMagnitude(std::vector<std::uint32_t>& mag);
     
     //Helper - Operation
-    static unsigned char BasicDivision(BigInt dividend, const BigInt& divisor, BigInt& carry);
+    static std::uint32_t BasicDivision(BigInt& dividend, const BigInt& divisor);
+    static BigInt DivMod(const BigInt& dividend, const BigInt& divisor, BigInt& remainder);
     static void SameSize(std::vector<bool>& first, std::vector<bool>& second);
     static BigInt PowerOfTwo(std::size_t number);
+    void Double();
     void Halve();
     
     //Helper - Getter

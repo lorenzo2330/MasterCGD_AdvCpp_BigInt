@@ -1,7 +1,10 @@
 #include "BigInt.h"
 
+#include <algorithm>
+#include <stdexcept>
 
-bool BigInt::CompareMagnitudeLT(const std::vector<unsigned char>& first, const std::vector<unsigned char>& second)
+
+bool BigInt::CompareMagnitudeLT(const std::vector<std::uint32_t>& first, const std::vector<std::uint32_t>& second)
 {
     if (first.size() != second.size())
     {
@@ -10,110 +13,192 @@ bool BigInt::CompareMagnitudeLT(const std::vector<unsigned char>& first, const s
     
     for (std::size_t i = first.size(); i > 0; --i)
     {
-        if (first[i-1] < second[i-1]) { return true; }
-        if (first[i-1] > second[i-1]) { return false; }
+        if (first[i - 1] < second[i - 1]) { return true; }
+        if (first[i - 1] > second[i - 1]) { return false; }
     }
     return false;
 }
 
-std::vector<unsigned char> BigInt::AddOnlyMagnitude(const std::vector<unsigned char>& m1, const std::vector<unsigned char>& m2)
+std::vector<std::uint32_t> BigInt::AddOnlyMagnitude(const std::vector<std::uint32_t>& m1, const std::vector<std::uint32_t>& m2)
 {
-    std::vector<unsigned char> result;
+    std::vector<std::uint32_t> result;
+    result.reserve(std::max(m1.size(), m2.size()) + 1);
     
     std::size_t i = 0;
     std::size_t j = 0;
-    std::size_t carry = 0;
+    std::uint64_t carry = 0;
         
     while (i < m1.size() || j < m2.size() || carry > 0)
     {
-        std::size_t first = i < m1.size() ? m1[i] : 0;
-        std::size_t second = j < m2.size() ? m2[j] : 0;
+        const std::uint64_t first = i < m1.size() ? m1[i] : 0;
+        const std::uint64_t second = j < m2.size() ? m2[j] : 0;
         
-        result.push_back((first + second + carry) % 10);
-        carry = (first + second + carry) > 9 ? 1 : 0;
-        i++; j++;
+        const std::uint64_t sum = first + second + carry;
+        result.push_back(static_cast<std::uint32_t>(sum % BASE));
+        carry = sum / BASE;
+        ++i;
+        ++j;
     }
     
     return result;
 }
 
-std::vector<unsigned char> BigInt::SubtractOnlyMagnitude(const std::vector<unsigned char>& greater, const std::vector<unsigned char>& lower)
+std::vector<std::uint32_t> BigInt::SubtractOnlyMagnitude(const std::vector<std::uint32_t>& greater, const std::vector<std::uint32_t>& lower)
 {
-    std::vector<unsigned char> result;
+    std::vector<std::uint32_t> result;
+    result.reserve(greater.size());
     
     std::size_t i = 0;
     std::size_t j = 0;
-    bool borrow = false;
+    std::int64_t borrow = 0;
     
     while (i < greater.size() || j < lower.size())
     {
-        std::size_t first = i < greater.size() ? greater[i] : 0;
-        std::size_t second = j < lower.size() ? lower[j] : 0;
-        
-        if (borrow)
+        std::int64_t diff = static_cast<std::int64_t>(i < greater.size() ? greater[i] : 0)
+                          - static_cast<std::int64_t>(j < lower.size() ? lower[j] : 0)
+                          - borrow;
+
+        if (diff < 0)
         {
-            if (first > 0)
-            {
-                borrow = false;
-            }
-            else
-            {
-                first += 10;
-                borrow = true;
-            }
-            first--; 
+            diff += static_cast<std::int64_t>(BASE);
+            borrow = 1;
+        }
+        else
+        {
+            borrow = 0;
         }
         
-        if (first < second)
-        {
-            first += 10;
-            borrow = true;
-        }
+        result.push_back(static_cast<std::uint32_t>(diff));
         
-        result.push_back(first - second);
-        
-        i++;
-        j++;
+        ++i;
+        ++j;
     }
     
     return result;
 }
 
-unsigned char BigInt::BasicDivision(BigInt dividend, const BigInt& divisor, BigInt& carry)
+void BigInt::AddOneToMagnitude(std::vector<std::uint32_t>& mag)
 {
-    unsigned char result = 0;
-    
-    while (!CompareMagnitudeLT(dividend.magnitude, divisor.magnitude))  //== while(dividend >= divisor)
+    std::uint32_t carry = 1;
+    for (std::size_t i = 0; i < mag.size() && carry > 0; ++i)
     {
-        dividend.magnitude = SubtractOnlyMagnitude(dividend.magnitude, divisor.magnitude);
-        dividend.CheckZero();
-        result++;
+        const std::uint32_t sum = mag[i] + carry;
+        if (sum >= BASE)
+        {
+            mag[i] = sum - BASE;
+            carry = 1;
+        }
+        else
+        {
+            mag[i] = sum;
+            carry = 0;
+        }
     }
-    
-    carry = dividend;
-    
+
+    if (carry > 0)
+    {
+        mag.push_back(1);
+    }
+}
+
+void BigInt::SubtractOneFromMagnitude(std::vector<std::uint32_t>& mag)
+{
+    for (std::size_t i = 0; i < mag.size(); ++i)
+    {
+        if (mag[i] > 0)
+        {
+            --mag[i];
+            break;
+        }
+        mag[i] = BASE - 1;
+    }
+}
+
+std::uint32_t BigInt::BasicDivision(BigInt& dividend, const BigInt& divisor)
+{
+    if (CompareMagnitudeLT(dividend.magnitude, divisor.magnitude))
+    {
+        return 0;
+    }
+
+    std::vector<std::uint32_t> multiples[30];
+    multiples[0] = divisor.magnitude;
+    int maxBit = 0;
+
+    while (maxBit + 1 < 30)
+    {
+        std::vector<std::uint32_t> next = AddOnlyMagnitude(multiples[maxBit], multiples[maxBit]);
+        if (CompareMagnitudeLT(dividend.magnitude, next))
+        {
+            break;
+        }
+        ++maxBit;
+        multiples[maxBit] = std::move(next);
+    }
+
+    std::uint32_t result = 0;
+    for (int k = maxBit; k >= 0; --k)
+    {
+        if (!CompareMagnitudeLT(dividend.magnitude, multiples[k]))
+        {
+            dividend.magnitude = SubtractOnlyMagnitude(dividend.magnitude, multiples[k]);
+            dividend.CheckZero();
+            result |= (1u << k);
+        }
+    }
+
     return result;
+}
+
+BigInt BigInt::DivMod(const BigInt& dividend, const BigInt& divisor, BigInt& remainder)
+{
+    if (divisor.magnitude.size() == 1 && divisor.magnitude[0] == 0)
+    {
+        throw std::domain_error("Error: Division by zero");
+    }
+
+    BigInt quotient;
+    quotient.magnitude.clear();
+    quotient.magnitude.reserve(dividend.magnitude.size());
+
+    BigInt current;
+    current.sign = false;
+    current.magnitude.assign(1, 0);
+    current.magnitude.reserve(dividend.magnitude.size());
+
+    for (std::size_t i = dividend.magnitude.size(); i > 0; --i)
+    {
+        if (!(current.magnitude.size() == 1 && current.magnitude[0] == 0))
+        {
+            current.magnitude.insert(current.magnitude.begin(), 0);
+        }
+        current.magnitude[0] = dividend.magnitude[i - 1];
+
+        quotient.magnitude.push_back(BasicDivision(current, divisor));
+    }
+
+    std::reverse(quotient.magnitude.begin(), quotient.magnitude.end());
+    quotient.sign = !dividend.sign != !divisor.sign;
+    quotient.CheckZero();
+
+    remainder = std::move(current);
+    remainder.sign = dividend.sign;
+    remainder.CheckZero();
+
+    return quotient;
 }
 
 void BigInt::SameSize(std::vector<bool>& first, std::vector<bool>& second)
 {
-    while (first.size() != second.size())
-    {
-        if (first.size() < second.size())
-        {
-            first.push_back(false);
-        }
-        else
-        {
-            second.push_back(false);
-        }
-    }
+    const std::size_t maxSize = std::max(first.size(), second.size());
+    first.resize(maxSize, false);
+    second.resize(maxSize, false);
 }
 
 
 BigInt BigInt::Pow(std::size_t exponent) const
 {
-    BigInt result("1");
+    BigInt result(1);
     BigInt base = *this;
 
     while (exponent > 0)
@@ -135,12 +220,11 @@ BigInt BigInt::Pow(const BigInt& exponent) const
         throw std::domain_error("Error: Negative exponent in BigInt::Pow");
     }
 
-    BigInt result("1");
+    BigInt result(1);
     BigInt base = *this;
     BigInt exp = exponent;
-    const BigInt zero("0");
 
-    while (exp > zero)
+    while (!(exp.magnitude.size() == 1 && exp.magnitude[0] == 0))
     {
         if (!exp.IsEven())
         {
@@ -149,7 +233,7 @@ BigInt BigInt::Pow(const BigInt& exponent) const
 
         exp.Halve();
 
-        if (exp > zero)
+        if (!(exp.magnitude.size() == 1 && exp.magnitude[0] == 0))
         {
             base *= base;
         }
@@ -160,25 +244,50 @@ BigInt BigInt::Pow(const BigInt& exponent) const
 
 BigInt BigInt::PowerOfTwo(std::size_t number)
 {
-    return BigInt("2").Pow(number);
+    BigInt result(1);
+    result <<= number;
+    return result;
 }
 
-void BigInt::Halve()
+void BigInt::Double()
 {
-    if (magnitude.empty() || (*this == BigInt("0")))
+    if (magnitude.empty() || (magnitude.size() == 1 && magnitude[0] == 0))
     {
         sign = false;
         magnitude.assign(1, 0);
         return;
     }
 
-    unsigned int carry = 0;
+    std::uint64_t carry = 0;
+    for (std::size_t i = 0; i < magnitude.size(); ++i)
+    {
+        const std::uint64_t current = static_cast<std::uint64_t>(magnitude[i]) * 2u + carry;
+        magnitude[i] = static_cast<std::uint32_t>(current % BASE);
+        carry = current / BASE;
+    }
+
+    if (carry > 0)
+    {
+        magnitude.push_back(static_cast<std::uint32_t>(carry));
+    }
+}
+
+void BigInt::Halve()
+{
+    if (magnitude.empty() || (magnitude.size() == 1 && magnitude[0] == 0))
+    {
+        sign = false;
+        magnitude.assign(1, 0);
+        return;
+    }
+
+    std::uint64_t carry = 0;
     for (std::size_t i = magnitude.size(); i > 0; --i)
     {
         const std::size_t idx = i - 1;
-        const unsigned int current = carry * 10 + static_cast<unsigned int>(magnitude[idx]);
-        magnitude[idx] = static_cast<unsigned char>(current / 2);
-        carry = current % 2;
+        const std::uint64_t current = carry * BASE + static_cast<std::uint64_t>(magnitude[idx]);
+        magnitude[idx] = static_cast<std::uint32_t>(current / 2u);
+        carry = current % 2u;
     }
 
     while (magnitude.size() > 1 && magnitude.back() == 0)
@@ -194,12 +303,46 @@ BigInt BigInt::Abs(const BigInt& value)
     return IsNegative(value) ? -value : value;
 }
 
-std::size_t BigInt::DigitCount() const { return magnitude.size(); }
+std::size_t BigInt::DigitCount() const
+{
+    if (magnitude.empty())
+    {
+        return 0;
+    }
+
+    std::size_t count = (magnitude.size() - 1) * BASE_DIGITS;
+    std::uint32_t top = magnitude.back();
+    do
+    {
+        ++count;
+        top /= 10u;
+    } while (top > 0);
+
+    return count;
+}
 
 unsigned int BigInt::Digit(std::size_t position) const
 {
-    if (position >= magnitude.size()) { throw std::out_of_range("BigInt::Digit: position out of range"); }
-    return magnitude[position];
+    const std::size_t limbIndex = position / BASE_DIGITS;
+    const std::size_t digitOffset = position % BASE_DIGITS;
+
+    if (limbIndex >= magnitude.size())
+    {
+        throw std::out_of_range("BigInt::Digit: position out of range");
+    }
+
+    std::uint32_t value = magnitude[limbIndex];
+    for (std::size_t i = 0; i < digitOffset; ++i)
+    {
+        value /= 10u;
+    }
+
+    if (limbIndex == magnitude.size() - 1 && digitOffset > 0 && value == 0)
+    {
+        throw std::out_of_range("BigInt::Digit: position out of range");
+    }
+
+    return value % 10u;
 }
 
 
@@ -209,7 +352,7 @@ bool BigInt::IsEven() const
     {
         return true;
     }
-    return (magnitude[0] % 2) == 0;
+    return (magnitude[0] % 2u) == 0;
 }
 
 bool BigInt::IsNegative(const BigInt& value)

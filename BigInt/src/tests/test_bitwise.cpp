@@ -18,6 +18,11 @@ void RunBitwiseTests()
         auto bits = BigInt::ToBase2(b1);
         T_CHECK_EQ(BigInt::ToBase10(bits), BigInt("0"));
     }
+    {
+        BigInt big("123456789012345678901234567890");
+        auto bits = BigInt::ToBase2(big);
+        T_CHECK_EQ(BigInt::ToBase10(bits), big);
+    }
     T_CHECK_THROWS(auto bits = BigInt::ToBase2(BigInt("-6")); (void)bits;);
 
     // Bitwise binari (&, |, ^)
@@ -69,6 +74,7 @@ void RunBitwiseTests()
     T_CHECK_EQ(BigInt("12") << 4, BigInt("192"));
     T_CHECK_EQ(BigInt("-3") << 2, BigInt("-12"));
     T_CHECK_EQ(BigInt("1") << 10, BigInt("1024"));
+    T_CHECK_EQ(BigInt("1") << 40, BigInt("1099511627776"));
 
     BigInt s1("10");
     BigInt s2("-10");
@@ -91,4 +97,9 @@ void RunBitwiseTests()
 
     T_CHECK_EQ(((s1 >> 3) >> 5), (s1 >> 8));
     T_CHECK_EQ(((s2 >> 3) >> 5), (s2 >> 8));
+
+    // Shift multi-limb (> 30 bit)
+    BigInt multi("12345678901234567890");
+    T_CHECK_EQ(((multi << 64) >> 64), multi);
+    T_CHECK_EQ(((-multi << 64) >> 64), -multi);
 }

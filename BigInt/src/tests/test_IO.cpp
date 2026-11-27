@@ -39,6 +39,17 @@ void RunIoTests()
     b4.Print();
     std::cout << '\n';
 
+    // Padding zeri interni tra limb in base 10^9 (es. 10^9 + 3 = 1000000003)
+    const BigInt padPos("1000000003");
+    const BigInt padNeg("-1000000003");
+    const BigInt padZeroLimb("42000000000000000007");
+    T_CHECK_EQ(padPos.ToString(), std::string("1000000003"));
+    T_CHECK_EQ(CapturePrint(padPos), std::string("+1000000003"));
+    T_CHECK_EQ(padNeg.ToString(), std::string("-1000000003"));
+    T_CHECK_EQ(CapturePrint(padNeg), std::string("-1000000003"));
+    T_CHECK_EQ(padZeroLimb.ToString(), std::string("42000000000000000007"));
+    T_CHECK_EQ(CapturePrint(padZeroLimb), std::string("+42000000000000000007"));
+
     // Output stream operator <<
     const BigInt out1("5");
     const BigInt out2("-5");
@@ -49,12 +60,13 @@ void RunIoTests()
     std::ostringstream oss2; oss2 << out2; T_CHECK_EQ(oss2.str(), std::string("-5"));
     std::ostringstream oss3; oss3 << out3; T_CHECK_EQ(oss3.str(), std::string("-8"));
     std::ostringstream oss4; oss4 << out4; T_CHECK_EQ(oss4.str(), std::string("72564389012235"));
+    std::ostringstream oss5; oss5 << padZeroLimb; T_CHECK_EQ(oss5.str(), std::string("42000000000000000007"));
 
     std::cout << "Stampa tramite <<: " << out1 << ", " << out2 << ", " << out3 << ", " << out4 << '\n';
 
-    // Input stream operator >> - valori validi
+    // Input stream operator >> - valori validi (inclusi numeri multi-limb)
     {
-        std::istringstream issValid("123 -456 +007");
+        std::istringstream issValid("123 -456 +007 1000000003 -999999999999999999");
         BigInt inVal;
 
         T_CHECK(static_cast<bool>(issValid >> inVal));
@@ -65,6 +77,12 @@ void RunIoTests()
 
         T_CHECK(static_cast<bool>(issValid >> inVal));
         T_CHECK_EQ(inVal, BigInt("7"));
+
+        T_CHECK(static_cast<bool>(issValid >> inVal));
+        T_CHECK_EQ(inVal, BigInt("1000000003"));
+
+        T_CHECK(static_cast<bool>(issValid >> inVal));
+        T_CHECK_EQ(inVal, BigInt("-999999999999999999"));
     }
 
     // Input stream operator >> - valore non valido

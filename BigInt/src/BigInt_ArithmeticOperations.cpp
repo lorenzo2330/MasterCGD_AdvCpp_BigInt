@@ -6,42 +6,53 @@
 
 BigInt BigInt::operator+(const BigInt& other) const
 {
-    BigInt result;
-    
+    BigInt result = *this;
+    result += other;
+    return result;
+}
+
+BigInt& BigInt::operator+=(const BigInt& other)
+{
     if (this->sign == other.sign)
     {
-        result.sign = this->sign;
-        result.magnitude = AddOnlyMagnitude(this->magnitude, other.magnitude);
+        this->magnitude = AddOnlyMagnitude(this->magnitude, other.magnitude);
     }
     else
     {
         if (CompareMagnitudeLT(this->magnitude, other.magnitude))
         {
-            result.sign = other.sign;
-            result.magnitude = SubtractOnlyMagnitude(other.magnitude, this->magnitude);
+            this->sign = other.sign;
+            this->magnitude = SubtractOnlyMagnitude(other.magnitude, this->magnitude);
         }
         else
         {
-            result.sign = this->sign;
-            result.magnitude = SubtractOnlyMagnitude(this->magnitude, other.magnitude);
+            this->magnitude = SubtractOnlyMagnitude(this->magnitude, other.magnitude);
         }
     }
-    
-    result.CheckZero();
-    
-    return result;
-    
-}
 
-BigInt& BigInt::operator+=(const BigInt& other)
-{
-    *this = *this + other;
+    this->CheckZero();
     return *this;
 }
 
 BigInt& BigInt::operator++()
 {
-    *this += BigInt("1");
+    if (magnitude.size() == 1 && magnitude[0] == 0)
+    {
+        sign = false;
+        magnitude[0] = 1;
+        return *this;
+    }
+
+    if (!sign)
+    {
+        AddOneToMagnitude(magnitude);
+    }
+    else
+    {
+        SubtractOneFromMagnitude(magnitude);
+        CheckZero();
+    }
+
     return *this;
 }
 
@@ -54,18 +65,62 @@ BigInt BigInt::operator++(int)
 
 BigInt BigInt::operator-(const BigInt& other) const
 {
-    return *this + (-other);
+    BigInt result = *this;
+    result -= other;
+    return result;
 }
 
 BigInt& BigInt::operator-=(const BigInt& other)
 {
-    *this = *this - other;
+    if (this == &other)
+    {
+        sign = false;
+        magnitude.assign(1, 0);
+        return *this;
+    }
+
+    const bool otherSign = !other.sign;
+
+    if (this->sign == otherSign)
+    {
+        this->magnitude = AddOnlyMagnitude(this->magnitude, other.magnitude);
+    }
+    else
+    {
+        if (CompareMagnitudeLT(this->magnitude, other.magnitude))
+        {
+            this->sign = otherSign;
+            this->magnitude = SubtractOnlyMagnitude(other.magnitude, this->magnitude);
+        }
+        else
+        {
+            this->magnitude = SubtractOnlyMagnitude(this->magnitude, other.magnitude);
+        }
+    }
+
+    this->CheckZero();
     return *this;
 }
 
 BigInt& BigInt::operator--()
 {
-    *this -= BigInt("1");
+    if (magnitude.size() == 1 && magnitude[0] == 0)
+    {
+        sign = true;
+        magnitude[0] = 1;
+        return *this;
+    }
+
+    if (sign)
+    {
+        AddOneToMagnitude(magnitude);
+    }
+    else
+    {
+        SubtractOneFromMagnitude(magnitude);
+        CheckZero();
+    }
+
     return *this;
 }
 
@@ -79,41 +134,32 @@ BigInt BigInt::operator--(int)
 BigInt BigInt::operator*(const BigInt& other) const
 {
     BigInt result;
-    
-    std::size_t carry = 0;
-    
-    for (unsigned int i = 0; i < magnitude.size(); i++)
+    result.magnitude.assign(magnitude.size() + other.magnitude.size(), 0);
+
+    for (std::size_t i = 0; i < magnitude.size(); ++i)
     {
-        for (unsigned int j = 0; j < other.magnitude.size(); j++)
+        std::uint64_t carry = 0;
+        const std::uint64_t a = this->magnitude[i];
+
+        for (std::size_t j = 0; j < other.magnitude.size(); ++j)
         {
-            //"Crea spazio"
-            if (i + j >= result.magnitude.size()){ result.magnitude.push_back(0); }
-            
-            std::size_t oldValue = result.magnitude[i + j];
-            
-            result.magnitude[i + j] = ((this->magnitude[i] * other.magnitude[j] + carry + result.magnitude[i + j]) % 10);
-            carry = (this->magnitude[i] * other.magnitude[j] + carry + oldValue) / 10;
+            const std::uint64_t product = a * other.magnitude[j] + carry + result.magnitude[i + j];
+            result.magnitude[i + j] = static_cast<std::uint32_t>(product % BASE);
+            carry = product / BASE;
         }
-        
+
         if (carry > 0)
         {
-            if (i + other.magnitude.size() >= result.magnitude.size())
-            {
-                result.magnitude.push_back(0);
-            }
-            result.magnitude[i + other.magnitude.size()] += carry;
-            
-            carry = 0;
+            result.magnitude[i + other.magnitude.size()] += static_cast<std::uint32_t>(carry);
         }
     }
-    
+
     //Equivalent to xor (+ (=0) if sign are equals, - (=1) if sign are different)
-    result.sign = !this->sign != !other.sign;   
-    
+    result.sign = !this->sign != !other.sign;
+
     result.CheckZero();
-    
+
     return result;
-    
 }
 
 BigInt& BigInt::operator*=(const BigInt& other)
@@ -124,50 +170,29 @@ BigInt& BigInt::operator*=(const BigInt& other)
 
 BigInt BigInt::operator/(const BigInt& other) const
 {
-    
-    BigInt result;
-    
-    if (result.magnitude == other.magnitude) 
-    {
-        throw std::domain_error("Error: Division by zero");
-    }
-    
-    BigInt carry;
-    
-    for (unsigned int i = magnitude.size(); i > 0; i--)
-    {
-        BigInt tmp;
-        tmp.magnitude[0] = this->magnitude[i-1];
-        tmp = tmp + (carry * BigInt("10"));
-
-        result.magnitude.push_back(BasicDivision(tmp, other, carry));
-    }
-
-    std::reverse(result.magnitude.begin(), result.magnitude.end());
-    
-    //Equivalent to xor (+ (=0) if sign are equals, - (=1) if sign are different)
-    result.sign = !this->sign != !other.sign; 
-    
-    result.CheckZero();
-    
-    return result;
+    BigInt remainder;
+    return DivMod(*this, other, remainder);
 }
 
 BigInt& BigInt::operator/=(const BigInt& other)
 {
-    *this = *this / other;
+    BigInt remainder;
+    *this = DivMod(*this, other, remainder);
     return *this;
 }
 
 BigInt BigInt::operator%(const BigInt& other) const
 {
-    //risultato = this - other * quoziente
-    return *this - other * (*this / other);
+    BigInt remainder;
+    DivMod(*this, other, remainder);
+    return remainder;
 }
 
 BigInt& BigInt::operator%=(const BigInt& other)
 {
-    *this = *this % other;
+    BigInt remainder;
+    DivMod(*this, other, remainder);
+    *this = std::move(remainder);
     return *this;
 }
 

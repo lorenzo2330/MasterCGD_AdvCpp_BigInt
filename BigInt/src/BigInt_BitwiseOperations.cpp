@@ -1,115 +1,160 @@
 #include "BigInt.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 BigInt BigInt::operator&(const BigInt& other) const
 {
-    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
-    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
-    const std::size_t width = std::max(sizeFirst, sizeSecond);
-    
-    const std::vector<bool> first = ToFixedComplementTwo(*this, width);
-    const std::vector<bool> second = ToFixedComplementTwo(other, width);
-    
-    std::vector<bool> result;
-    
-    for (unsigned int i = 0; i < width; i++)
-    {
-        result.push_back(first[i] && second[i]);
-    }
-    
-    return FromFixedComplementTwo(result);
+    BigInt result = *this;
+    result &= other;
+    return result;
 }
 
 BigInt& BigInt::operator&=(const BigInt& other)
 {
-    *this = *this & other;
+    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
+    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
+    const std::size_t width = std::max(sizeFirst, sizeSecond);
+
+    const std::vector<bool> first = ToFixedComplementTwo(*this, width);
+    const std::vector<bool> second = ToFixedComplementTwo(other, width);
+
+    std::vector<bool> result;
+    result.reserve(width);
+
+    for (std::size_t i = 0; i < width; ++i)
+    {
+        result.push_back(first[i] && second[i]);
+    }
+
+    *this = FromFixedComplementTwo(result);
     return *this;
 }
 
 BigInt BigInt::operator|(const BigInt& other) const
 {
-    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
-    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
-    const std::size_t width = std::max(sizeFirst, sizeSecond);
-    
-    const std::vector<bool> first = ToFixedComplementTwo(*this, width);
-    const std::vector<bool> second = ToFixedComplementTwo(other, width);
-    
-    std::vector<bool> result;
-    
-    for (std::size_t i = 0; i < width; ++i)
-    {
-        result.push_back(first[i] || second[i]);
-    }
-    
-    return FromFixedComplementTwo(result);
+    BigInt result = *this;
+    result |= other;
+    return result;
 }
 
 BigInt& BigInt::operator|=(const BigInt& other)
 {
-    *this = *this | other;
+    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
+    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
+    const std::size_t width = std::max(sizeFirst, sizeSecond);
+
+    const std::vector<bool> first = ToFixedComplementTwo(*this, width);
+    const std::vector<bool> second = ToFixedComplementTwo(other, width);
+
+    std::vector<bool> result;
+    result.reserve(width);
+
+    for (std::size_t i = 0; i < width; ++i)
+    {
+        result.push_back(first[i] || second[i]);
+    }
+
+    *this = FromFixedComplementTwo(result);
     return *this;
 }
 
 BigInt BigInt::operator^(const BigInt& other) const
 {
-    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
-    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
-    const std::size_t width = std::max(sizeFirst, sizeSecond);
-    
-    const std::vector<bool> first = ToFixedComplementTwo(*this, width);
-    const std::vector<bool> second = ToFixedComplementTwo(other, width);
-    
-    std::vector<bool> result;
-    
-    for (std::size_t i = 0; i < width; ++i)
-    {
-        result.push_back(first[i] != second[i]);
-    }
-    
-    return FromFixedComplementTwo(result);
+    BigInt result = *this;
+    result ^= other;
+    return result;
 }
 
 BigInt& BigInt::operator^=(const BigInt& other)
 {
-    *this = *this ^ other;
+    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
+    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
+    const std::size_t width = std::max(sizeFirst, sizeSecond);
+
+    const std::vector<bool> first = ToFixedComplementTwo(*this, width);
+    const std::vector<bool> second = ToFixedComplementTwo(other, width);
+
+    std::vector<bool> result;
+    result.reserve(width);
+
+    for (std::size_t i = 0; i < width; ++i)
+    {
+        result.push_back(first[i] != second[i]);
+    }
+
+    *this = FromFixedComplementTwo(result);
     return *this;
 }
 
 BigInt BigInt::operator~() const
 {
-    return -(*this) - BigInt("1");
+    BigInt result = -(*this);
+    --result;
+    return result;
 }
 
 BigInt BigInt::operator<<(std::size_t shift) const
 {
-    return (*this * PowerOfTwo(shift));
+    BigInt result = *this;
+    result <<= shift;
+    return result;
 }
 
 BigInt& BigInt::operator<<=(std::size_t shift)
 {
-    *this = *this << shift;
+    if (shift == 0 || (magnitude.size() == 1 && magnitude[0] == 0))
+    {
+        return *this;
+    }
+
+    magnitude.reserve(magnitude.size() + (shift / 29) + 1);
+
+    for (std::size_t i = 0; i < shift; ++i)
+    {
+        Double();
+    }
+
     return *this;
 }
 
 BigInt BigInt::operator>>(std::size_t shift) const
 {
-    BigInt divisor = PowerOfTwo(shift);
-    BigInt quotient = *this / divisor;
-    BigInt remainder = *this % divisor;
-    
-    if (IsNegative(*this) && (remainder != BigInt("0")))
-    {
-        quotient -= BigInt("1");
-    }
-    
-    return quotient;
+    BigInt result = *this;
+    result >>= shift;
+    return result;
 }
 
 BigInt& BigInt::operator>>=(std::size_t shift)
 {
-    *this = *this >> shift;
+    if (shift == 0 || (magnitude.size() == 1 && magnitude[0] == 0))
+    {
+        return *this;
+    }
+
+    bool hadRemainder = false;
+    const bool wasNegative = sign;
+
+    for (std::size_t i = 0; i < shift; ++i)
+    {
+        if (magnitude.size() == 1 && magnitude[0] == 0)
+        {
+            break;
+        }
+
+        if (!IsEven())
+        {
+            hadRemainder = true;
+        }
+
+        Halve();
+    }
+
+    if (wasNegative && hadRemainder)
+    {
+        --(*this);
+    }
+
     return *this;
 }
 
@@ -119,43 +164,41 @@ std::vector<bool> BigInt::ToBase2(const BigInt& value)
     {
         throw std::domain_error("Error: Negative conversion");
     }
-    
+
     std::vector<bool> result;
-    BigInt zero;
-    
-    if (value == zero)
+
+    if (value.magnitude.size() == 1 && value.magnitude[0] == 0)
     {
         result.push_back(false);
         return result;
     }
-    
-    BigInt divisor = BigInt("2");
-    
+
+    result.reserve(value.magnitude.size() * 30);
     BigInt tmp = value;
-    
-    while (tmp != zero)
+
+    while (!(tmp.magnitude.size() == 1 && tmp.magnitude[0] == 0))
     {
-        result.push_back(tmp % divisor != zero);
-        tmp /= divisor;
+        result.push_back(!tmp.IsEven());
+        tmp.Halve();
     }
-    
+
     return result;
 }
 
 BigInt BigInt::ToBase10(const std::vector<bool>& value)
 {
     BigInt result;
-    BigInt multiplier("1");
-    
-    for (unsigned int i = 0; i < value.size(); ++i) 
+    result.magnitude.reserve((value.size() / 29) + 1);
+
+    for (std::size_t i = value.size(); i > 0; --i)
     {
-        if (value[i])
+        result.Double();
+        if (value[i - 1])
         {
-            result += multiplier;
+            ++result;
         }
-        multiplier *= BigInt("2");
     }
-    
+
     return result;
 }
 
@@ -167,7 +210,7 @@ std::vector<bool> BigInt::ToFixedComplementTwo(const BigInt& value, std::size_t 
     BigInt absoluteValue = negative ? -value : value;
     std::vector<bool> result = ToBase2(absoluteValue);
     
-    if (!negative && absoluteValue != BigInt("0") && result.size() >= size)
+    if (!negative && !(absoluteValue.magnitude.size() == 1 && absoluteValue.magnitude[0] == 0) && result.size() >= size)
     {
         throw std::domain_error("Error: Positive value does not fit in signed width"); 
     }
@@ -198,7 +241,8 @@ std::vector<bool> BigInt::ToFixedComplementTwo(const BigInt& value, std::size_t 
             }
         }
     }
-    
+
+    result.reserve(size);
     while (result.size() < size) { result.push_back(false); } 
     
     if (!negative)
@@ -265,4 +309,3 @@ BigInt BigInt::FromFixedComplementTwo(const std::vector<bool>& bits)
 
     return -ToBase10(magnitude);
 }
-

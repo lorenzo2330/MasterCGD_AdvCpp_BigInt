@@ -6,7 +6,7 @@ bool BigInt::operator==(const BigInt& other) const
     
     if (magnitude.size() != other.magnitude.size()) { return false; }
     
-    for (unsigned int i = 0; i < magnitude.size(); i++)
+    for (std::size_t i = 0; i < magnitude.size(); ++i)
     {
         if (magnitude[i] != other.magnitude[i]) { return false; }
     }
@@ -25,19 +25,20 @@ bool BigInt::operator<(const BigInt& other) const
     
     if (magnitude.size() != other.magnitude.size())
     {
-        bool result = magnitude.size() < other.magnitude.size();
+        const bool result = magnitude.size() < other.magnitude.size();
         return this->sign ? !result : result; 
     }
     
-    if (*this == other) { return false; }
+    for (std::size_t i = magnitude.size(); i > 0; --i)
+    {
+        if (magnitude[i - 1] != other.magnitude[i - 1])
+        {
+            const bool result = magnitude[i - 1] < other.magnitude[i - 1];
+            return this->sign ? !result : result;
+        }
+    }
     
-    std::size_t i = magnitude.size() - 1;
-    
-    while (magnitude[i] == other.magnitude[i]){ i--; }
-    
-    bool result = magnitude[i] < other.magnitude[i];
-    
-    return this->sign ? !result : result; 
+    return false;
 }
 
 bool BigInt::operator<=(const BigInt& other) const
