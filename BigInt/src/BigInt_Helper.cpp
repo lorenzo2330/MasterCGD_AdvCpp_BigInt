@@ -128,14 +128,88 @@ BigInt BigInt::Pow(std::size_t exponent) const
     return result; 
 }
 
+BigInt BigInt::Pow(const BigInt& exponent) const
+{
+    if (IsNegative(exponent))
+    {
+        throw std::domain_error("Error: Negative exponent in BigInt::Pow");
+    }
+
+    BigInt result("1");
+    BigInt base = *this;
+    BigInt exp = exponent;
+    const BigInt zero("0");
+
+    while (exp > zero)
+    {
+        if (!exp.IsEven())
+        {
+            result *= base;
+        }
+
+        exp.Halve();
+
+        if (exp > zero)
+        {
+            base *= base;
+        }
+    }
+
+    return result;
+}
+
 BigInt BigInt::PowerOfTwo(std::size_t number)
 {
     return BigInt("2").Pow(number);
 }
 
+void BigInt::Halve()
+{
+    if (magnitude.empty() || (*this == BigInt("0")))
+    {
+        sign = false;
+        magnitude.assign(1, 0);
+        return;
+    }
+
+    unsigned int carry = 0;
+    for (std::size_t i = magnitude.size(); i > 0; --i)
+    {
+        const std::size_t idx = i - 1;
+        const unsigned int current = carry * 10 + static_cast<unsigned int>(magnitude[idx]);
+        magnitude[idx] = static_cast<unsigned char>(current / 2);
+        carry = current % 2;
+    }
+
+    while (magnitude.size() > 1 && magnitude.back() == 0)
+    {
+        magnitude.pop_back();
+    }
+
+    CheckZero();
+}
+
 BigInt BigInt::Abs(const BigInt& value)
 {
     return IsNegative(value) ? -value : value;
+}
+
+std::size_t BigInt::DigitCount() const { return magnitude.size(); }
+
+unsigned int BigInt::Digit(std::size_t position) const
+{
+    if (position >= magnitude.size()) { throw std::out_of_range("BigInt::Digit: position out of range"); }
+    return magnitude[position];
+}
+
+
+bool BigInt::IsEven() const
+{
+    if (magnitude.empty())
+    {
+        return true;
+    }
+    return (magnitude[0] % 2) == 0;
 }
 
 bool BigInt::IsNegative(const BigInt& value)

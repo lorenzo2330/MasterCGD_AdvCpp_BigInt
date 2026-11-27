@@ -17,11 +17,16 @@ class BigInt
     static unsigned char BasicDivision(BigInt dividend, const BigInt& divisor, BigInt& carry);
     static void SameSize(std::vector<bool>& first, std::vector<bool>& second);
     static BigInt PowerOfTwo(std::size_t number);
+    void Halve();
     
     //Helper - Getter
     static BigInt Abs(const BigInt& value);
+    std::size_t DigitCount() const;
+    unsigned int Digit(std::size_t position) const;
+
     
     //Helper - Check
+    bool IsEven() const; 
     static bool IsNegative(const BigInt& value);
     void CheckZero();
     
@@ -33,6 +38,7 @@ public:
     
     //Helper - Operation
     BigInt Pow(std::size_t exponent) const;
+    BigInt Pow(const BigInt& exponent) const;
     
     //Operatori di comparazione
     bool operator==(const BigInt& other) const;
@@ -90,3 +96,5 @@ public:
     void Print() const;
     void PrintMagnitude(bool endl = true) const;
 };
+
+inline BigInt pow(const BigInt& base, const BigInt& exponent) { return base.Pow(exponent); }
