@@ -60,9 +60,34 @@ inline void ExpectThrows(Fn&& fn, const char* expr, const char* file, int line)
     }
 }
 
+// Come ExpectThrows, ma richiede un tipo di eccezione preciso (le altre non contano)
+template <typename Ex, typename Fn>
+inline void ExpectThrowsAs(Fn&& fn, const char* expr, const char* exType, const char* file, int line)
+{
+    ++TestTotalCount();
+    bool threwExpected = false;
+    try
+    {
+        fn();
+    }
+    catch (const Ex&)
+    {
+        threwExpected = true;
+    }
+    catch (...)
+    {
+    }
+    if (!threwExpected)
+    {
+        ++TestFailedCount();
+        std::cerr << "[FAIL] " << file << ":" << line << " -> expected " << exType << " from: " << expr << "\n";
+    }
+}
+
 #define T_CHECK(cond) ExpectTrue((cond), #cond, __FILE__, __LINE__)
 #define T_CHECK_EQ(a, b) ExpectEq((a), (b), #a, #b, __FILE__, __LINE__)
 #define T_CHECK_THROWS(stmt) ExpectThrows([&]() { stmt; }, #stmt, __FILE__, __LINE__)
+#define T_CHECK_THROWS_AS(stmt, ExType) ExpectThrowsAs<ExType>([&]() { stmt; }, #stmt, #ExType, __FILE__, __LINE__)
 
 inline std::string CapturePrint(const BigInt& b)
 {

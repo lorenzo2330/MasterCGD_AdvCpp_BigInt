@@ -6,7 +6,7 @@ void RunComparisonTests();
 void RunArithmeticTests();
 void RunBitwiseTests();
 void RunProfTests();
-void RunAiTests();
+void RunRandomizedTests();
 
 int main()
 {
@@ -15,7 +15,7 @@ int main()
     RunArithmeticTests();
     RunBitwiseTests();
     RunProfTests();
-    RunAiTests();
+    RunRandomizedTests();
 
     const int passed = TestTotalCount() - TestFailedCount();
     std::cout << "\nSummary: " << passed << "/" << TestTotalCount() << " checks passed";

@@ -34,6 +34,14 @@ Il prezzo della base 10^9 è un codice più delicato: serve `uint64_t` per i pro
 - `>>` è aritmetico (arrotonda verso -∞, quindi `-7 >> 1 == -4` mentre `-7 / 2 == -3`); `<<` equivale a `* 2^n`.
 - `& | ^ ~` usano il complemento a due con segno esteso all'infinito.
 - `BigInt(long long)` è implicito: permette `z %= 5` e `x == 0` come con gli int.
+- `explicit operator bool`: `if (x)` e `!x` funzionano, `int i = x;` no. Esiste anche l'unario `+`.
+
+### Operatori: membri e non membri
+
+- **Membri**: gli operatori che modificano l'oggetto (`+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`, `++`, `--`) e gli unari (`-`, `+`, `~`).
+- **Non membri**: tutti i binari simmetrici (`+ - * / %`, `& | ^`, `<< >>`, `== != < <= > >=`). Forma canonica: il primo operando è preso *per valore* e riusa l'operatore composto, ad esempio `BigInt operator+(BigInt lhs, const BigInt& rhs) { lhs += rhs; return lhs; }`.
+
+Un operatore membro converte implicitamente solo l'operando destro, quindi `x + 5` compilerebbe e `5 + x` no. Le funzioni libere convertono entrambi i lati, come con gli int. Il primo operando per valore evita copie inutili quando è un temporaneo (`a + b + c`). Solo `==` e `<` sono `friend`, perché leggono segno e magnitudine; gli altri quattro confronti sono scritti con loro.
 
 ### Eccezioni
 
@@ -85,7 +93,6 @@ La divisione tra numeri grandi costa circa 20 volte una moltiplicazione, in line
 
 ## Limiti noti
 
-- Gli operatori sono funzioni membro: `x + 5` compila, `5 + x` no (in corso di modifica).
 - Moltiplicazione e divisione hanno complessità quadratica (niente Karatsuba né Knuth D).
 - `<<` con shift molto grandi alloca di conseguenza (circa shift/30 limb): non c'è un limite, come per `std::vector`.
 
@@ -97,4 +104,13 @@ cmake --build build
 ./build/suite_tests
 ```
 
-La suite (oltre 6500 controlli) include test fissi, confronti casuali con `long long` (aritmetica, bitwise, shift), identità algebriche su numeri di 40 cifre, i bordi di base 10^9 e i casi di `pow` con guardia. È stata eseguita anche con AddressSanitizer e UBSan, senza segnalazioni.
+La suite (oltre 7000 controlli) è divisa per argomento:
+
+| File | Contenuto |
+|---|---|
+| `test_IO.cpp` | costruttori, stringhe non valide, `ToString`, stream, `Digit`/`DigitCount` |
+| `test_comparison.cpp` | i sei confronti, zero, bordi di base 10^9 |
+| `test_arithmetic.cpp` | operatori aritmetici, int a sinistra, `explicit operator bool`, divisione a un limb, `pow` con guardia |
+| `test_bitwise.cpp` | bitwise, shift, `ToBase2`/`ToBase10` ai confini dei blocchi da 30 bit |
+| `test_prof.cpp` | l'esempio della consegna, riga per riga, con un'asserzione per ogni risultato |
+| `test_randomized.cpp` | confronti con `long long` e identità algebriche su numeri casuali (semi fissi, riproducibili) | È stata eseguita anche con AddressSanitizer e UBSan, senza segnalazioni.

@@ -1,4 +1,6 @@
 #include "test_common.h"
+#include <climits>
+#include <string>
 
 void RunIoTests()
 {
@@ -116,4 +118,27 @@ void RunIoTests()
             T_CHECK_EQ(BigInt(text).Digit(i), static_cast<unsigned>(text[text.size() - 1 - i] - '0'));
         }
     }
+
+    // Costruzione da long long (bordi inclusi)
+    T_CHECK_EQ(BigInt(0LL).ToString(), std::string("0"));
+    T_CHECK_EQ(BigInt(LLONG_MAX).ToString(), std::to_string(LLONG_MAX));
+    T_CHECK_EQ(BigInt(LLONG_MIN).ToString(), std::to_string(LLONG_MIN));
+
+    // Costruzione da stringa non valida
+    T_CHECK_THROWS_AS(BigInt(""), std::invalid_argument);
+    T_CHECK_THROWS_AS(BigInt("-"), std::invalid_argument);
+    T_CHECK_THROWS_AS(BigInt("+"), std::invalid_argument);
+    T_CHECK_THROWS_AS(BigInt("12a3"), std::invalid_argument);
+
+    // La copia e' indipendente dall'originale
+    {
+        const BigInt original("42");
+        BigInt copy = original;
+        copy += BigInt("1");
+        T_CHECK_EQ(original.ToString(), std::string("42"));
+        T_CHECK_EQ(copy.ToString(), std::string("43"));
+    }
+
+    // Conversione esplicita a std::string
+    T_CHECK_EQ(std::string(BigInt("-8")), std::string("-8"));
 }

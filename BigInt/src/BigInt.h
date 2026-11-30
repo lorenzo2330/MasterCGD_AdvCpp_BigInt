@@ -1,10 +1,10 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
+#include <iosfwd>
 #include <ostream>
 #include <string>
 #include <vector>
-#include <utility>
-#include <iosfwd>
 
 /**
  * BigInt - intero con segno a precisione arbitraria ("do as ints do").
@@ -14,6 +14,11 @@
  * Invarianti (ripristinate da CheckZero() dopo ogni operazione):
  *   - la magnitudine non e' mai vuota e non ha limb zero in testa;
  *   - lo zero ha magnitudine {0} e segno positivo (non esiste "-0").
+ *
+ * Operatori: quelli che modificano l'oggetto (+=, ++, ...) e quelli unari sono
+ * membri; i binari simmetrici (+, -, *, /, %, &, |, ^, confronti) sono funzioni
+ * libere dichiarate dopo la classe, cosi' la conversione implicita da int vale
+ * anche a sinistra: `5 + x`, `0 == x`.
  *
  * Nelle complessita' sotto, n e m sono il numero di LIMB degli operandi
  * (cifre decimali / 9), non di cifre.
@@ -63,6 +68,10 @@ class BigInt
     static bool IsNegative(const BigInt& value);
     void CheckZero();
     
+    //Accesso ai dati interni per gli unici due confronti che ne hanno bisogno (gli altri riusano == e <)
+    friend bool operator==(const BigInt& lhs, const BigInt& rhs);
+    friend bool operator<(const BigInt& lhs, const BigInt& rhs);
+    
 public:
     
     static constexpr std::size_t MaxPowDigits = 1000000;    //Numero massimo di cifre decimali ammesso per il risultato di pow
@@ -75,49 +84,31 @@ public:
     BigInt Pow(std::size_t exponent) const;     //BigInt^size_t
     BigInt Pow(const BigInt& exponent) const;   //BigInt^BigInt
     
-    //Operatori di comparazione
-    bool operator==(const BigInt& other) const;
-    bool operator!=(const BigInt& other) const;
-    bool operator<(const BigInt& other) const;
-    bool operator<=(const BigInt& other) const;
-    bool operator>(const BigInt& other) const;
-    bool operator>=(const BigInt& other) const;
+    //Operatori algebrici composti e di incremento (modificano *this, quindi sono membri)
+    BigInt& operator+=(const BigInt& other);            ///< O(n)
+    BigInt& operator-=(const BigInt& other);            ///< O(n); x -= x e' sicuro
+    BigInt& operator*=(const BigInt& other);            ///< "Semplice in colonna", O(n*m)
+    BigInt& operator/=(const BigInt& other);            ///< Vedi operator/
+    BigInt& operator%=(const BigInt& other);            ///< Vedi operator%
     
-    //Operatori algebrici
-    BigInt operator+(const BigInt& other) const;
-    BigInt& operator+=(const BigInt& other);
-    BigInt& operator++();    
-    BigInt operator++(int);  
-    BigInt operator-(const BigInt& other) const;
-    BigInt& operator-=(const BigInt& other);
-    BigInt& operator--();    
-    BigInt operator--(int);  
-    BigInt operator*(const BigInt& other) const;
-    BigInt& operator*=(const BigInt& other);
-    BigInt operator/(const BigInt& other) const;
-    BigInt& operator/=(const BigInt& other);
-    BigInt operator%(const BigInt& other) const;
-    BigInt& operator%=(const BigInt& other);
+    //Operatori bitwise composti
+    BigInt& operator&=(const BigInt& other);            ///< Vedi operator&
+    BigInt& operator|=(const BigInt& other);            ///< Vedi operator|
+    BigInt& operator^=(const BigInt& other);            ///< Vedi operator^
+    BigInt& operator<<=(std::size_t shift);             ///< Vedi operator<<
+    BigInt& operator>>=(std::size_t shift);             ///< Vedi operator>>
     
-    //Operatore di negazione
+    //Operatori di incremento / decremento composti
+    BigInt& operator++();                               ///< Prefisso, O(1) ammortizzato, O(n) nel caso peggiore
+    BigInt operator++(int);                             ///< Postfisso: ritorna il valore precedente
+    BigInt& operator--();                               ///< Prefisso
+    BigInt operator--(int);                             ///< Postfisso
+    
+    //Operatori unari
     BigInt operator-() const;
-    
-    //Operatori di stream
-    friend std::ostream& operator<<(std::ostream& output, const BigInt& value);
-    friend std::istream& operator>>(std::istream& input, BigInt& final_value);
-    
-    //Operatori bitwise
-    BigInt operator&(const BigInt& other) const;
-    BigInt& operator&=(const BigInt& other);
-    BigInt operator|(const BigInt& other) const;
-    BigInt& operator|=(const BigInt& other);
-    BigInt operator^(const BigInt& other) const;
-    BigInt& operator^=(const BigInt& other);
+    BigInt operator+() const;
     BigInt operator~() const;
-    BigInt operator<<(std::size_t shift) const;
-    BigInt& operator<<=(std::size_t shift);
-    BigInt operator>>(std::size_t shift) const;
-    BigInt& operator>>=(std::size_t shift);
+    explicit operator bool() const { return !IsZero(); }    //Vero se x != 0
     
     //Conversioni
     static std::vector<bool> ToBase2(const BigInt& value);
@@ -135,5 +126,33 @@ public:
     void Print() const;
     void PrintMagnitude(bool endl = true) const;
 };
+
+// Operatori binari NON membri
+
+//Operatori di confronto
+bool operator==(const BigInt& lhs, const BigInt& rhs);
+bool operator!=(const BigInt& lhs, const BigInt& rhs);
+bool operator<(const BigInt& lhs, const BigInt& rhs);
+bool operator<=(const BigInt& lhs, const BigInt& rhs);
+bool operator>(const BigInt& lhs, const BigInt& rhs);
+bool operator>=(const BigInt& lhs, const BigInt& rhs);
+
+//Operatori algebrici
+BigInt operator+(BigInt lhs, const BigInt& rhs);
+BigInt operator-(BigInt lhs, const BigInt& rhs);
+BigInt operator*(BigInt lhs, const BigInt& rhs);
+BigInt operator/(BigInt lhs, const BigInt& rhs);
+BigInt operator%(BigInt lhs, const BigInt& rhs);
+
+//Operatori bitwise
+BigInt operator&(BigInt lhs, const BigInt& rhs);
+BigInt operator|(BigInt lhs, const BigInt& rhs);
+BigInt operator^(BigInt lhs, const BigInt& rhs);
+BigInt operator<<(BigInt lhs, std::size_t shift);
+BigInt operator>>(BigInt lhs, std::size_t shift);
+
+//Operatori di stream
+std::ostream& operator<<(std::ostream& output, const BigInt& value);
+std::istream& operator>>(std::istream& input, BigInt& final_value);
 
 inline BigInt pow(const BigInt& base, const BigInt& exponent) { return base.Pow(exponent); }

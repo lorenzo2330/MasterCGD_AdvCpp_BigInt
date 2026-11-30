@@ -204,14 +204,6 @@ BigInt BigInt::DivMod(const BigInt& dividend, const BigInt& divisor, BigInt& rem
     return quotient;
 }
 
-void BigInt::SameSize(std::vector<bool>& first, std::vector<bool>& second)
-{
-    const std::size_t maxSize = std::max(first.size(), second.size());
-    first.resize(maxSize, false);
-    second.resize(maxSize, false);
-}
-
-
 BigInt BigInt::Pow(std::size_t exponent) const
 {
     if (exponent == 0) { return BigInt(1); }
@@ -296,11 +288,18 @@ double BigInt::Log10Approx() const
     return std::log10(top) + static_cast<double>((magnitude.size() - 1) * BASE_DIGITS);
 }
 
-BigInt BigInt::PowerOfTwo(std::size_t number)
+std::uint32_t BigInt::DivSmall(std::uint32_t divisor)
 {
-    BigInt result(1);
-    result <<= number;
-    return result;
+    std::uint64_t rest = 0;
+    for (std::size_t i = magnitude.size(); i > 0; --i)
+    {
+        const std::uint64_t current = rest * BASE + magnitude[i - 1];
+        magnitude[i - 1] = static_cast<std::uint32_t>(current / divisor);
+        rest = current % divisor;
+    }
+
+    CheckZero();
+    return static_cast<std::uint32_t>(rest);
 }
 
 void BigInt::MulSmall(std::uint32_t factor)
@@ -318,20 +317,6 @@ void BigInt::MulSmall(std::uint32_t factor)
         magnitude.push_back(static_cast<std::uint32_t>(carry % BASE));
         carry /= BASE;
     }
-}
-
-std::uint32_t BigInt::DivSmall(std::uint32_t divisor)
-{
-    std::uint64_t rest = 0;
-    for (std::size_t i = magnitude.size(); i > 0; --i)
-    {
-        const std::uint64_t current = rest * BASE + magnitude[i - 1];
-        magnitude[i - 1] = static_cast<std::uint32_t>(current / divisor);
-        rest = current % divisor;
-    }
-
-    CheckZero();
-    return static_cast<std::uint32_t>(rest);
 }
 
 BigInt BigInt::Abs(const BigInt& value)

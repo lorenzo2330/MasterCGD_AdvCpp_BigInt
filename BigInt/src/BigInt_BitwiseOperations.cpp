@@ -3,17 +3,10 @@
 #include <algorithm>
 #include <stdexcept>
 
-BigInt BigInt::operator&(const BigInt& other) const
-{
-    BigInt result = *this;
-    result &= other;
-    return result;
-}
-
 BigInt& BigInt::operator&=(const BigInt& other)
 {
-    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
-    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
+    const std::size_t sizeFirst = ToBase2(Abs(*this)).size() + 1;
+    const std::size_t sizeSecond = ToBase2(Abs(other)).size() + 1;
     const std::size_t width = std::max(sizeFirst, sizeSecond);
 
     const std::vector<bool> first = ToFixedComplementTwo(*this, width);
@@ -31,17 +24,10 @@ BigInt& BigInt::operator&=(const BigInt& other)
     return *this;
 }
 
-BigInt BigInt::operator|(const BigInt& other) const
-{
-    BigInt result = *this;
-    result |= other;
-    return result;
-}
-
 BigInt& BigInt::operator|=(const BigInt& other)
 {
-    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
-    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
+    const std::size_t sizeFirst = ToBase2(Abs(*this)).size() + 1;
+    const std::size_t sizeSecond = ToBase2(Abs(other)).size() + 1;
     const std::size_t width = std::max(sizeFirst, sizeSecond);
 
     const std::vector<bool> first = ToFixedComplementTwo(*this, width);
@@ -59,17 +45,10 @@ BigInt& BigInt::operator|=(const BigInt& other)
     return *this;
 }
 
-BigInt BigInt::operator^(const BigInt& other) const
-{
-    BigInt result = *this;
-    result ^= other;
-    return result;
-}
-
 BigInt& BigInt::operator^=(const BigInt& other)
 {
-    const std::size_t sizeFirst = ToBase2(IsNegative(*this) ? -(*this) : *this).size() + 1;
-    const std::size_t sizeSecond = ToBase2(IsNegative(other) ? -other : other).size() + 1;
+    const std::size_t sizeFirst = ToBase2(Abs(*this)).size() + 1;
+    const std::size_t sizeSecond = ToBase2(Abs(other)).size() + 1;
     const std::size_t width = std::max(sizeFirst, sizeSecond);
 
     const std::vector<bool> first = ToFixedComplementTwo(*this, width);
@@ -94,13 +73,6 @@ BigInt BigInt::operator~() const
     return result;
 }
 
-BigInt BigInt::operator<<(std::size_t shift) const
-{
-    BigInt result = *this;
-    result <<= shift;
-    return result;
-}
-
 BigInt& BigInt::operator<<=(std::size_t shift)
 {
     if (shift == 0 || IsZero())
@@ -118,13 +90,6 @@ BigInt& BigInt::operator<<=(std::size_t shift)
     }
 
     return *this;
-}
-
-BigInt BigInt::operator>>(std::size_t shift) const
-{
-    BigInt result = *this;
-    result >>= shift;
-    return result;
 }
 
 BigInt& BigInt::operator>>=(std::size_t shift)
@@ -219,7 +184,7 @@ std::vector<bool> BigInt::ToFixedComplementTwo(const BigInt& value, std::size_t 
     if (size == 0) { throw std::domain_error("Error: Two's complement width must be greater than zero"); }
  
     bool negative = IsNegative(value);
-    BigInt absoluteValue = negative ? -value : value;
+    BigInt absoluteValue = Abs(value);
     std::vector<bool> result = ToBase2(absoluteValue);
     
     if (!negative && !(absoluteValue.IsZero()) && result.size() >= size)
@@ -321,3 +286,9 @@ BigInt BigInt::FromFixedComplementTwo(const std::vector<bool>& bits)
 
     return -ToBase10(magnitude);
 }
+
+BigInt operator&(BigInt lhs, const BigInt& rhs) { lhs &= rhs; return lhs; }
+BigInt operator|(BigInt lhs, const BigInt& rhs) { lhs |= rhs; return lhs; }
+BigInt operator^(BigInt lhs, const BigInt& rhs) { lhs ^= rhs; return lhs; }
+BigInt operator<<(BigInt lhs, std::size_t shift) { lhs <<= shift; return lhs; }
+BigInt operator>>(BigInt lhs, std::size_t shift) { lhs >>= shift; return lhs; }

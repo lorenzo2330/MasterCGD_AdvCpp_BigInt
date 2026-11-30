@@ -19,12 +19,12 @@ add_executable(BigInt
 
 add_executable(suite_tests
         src/tests/test_main.cpp
-        src/tests/test_io.cpp
+        src/tests/test_IO.cpp
         src/tests/test_comparison.cpp
         src/tests/test_arithmetic.cpp
         src/tests/test_bitwise.cpp
         src/tests/test_prof.cpp
-        src/tests/tests_ai.cpp
+        src/tests/tests_randomized.cpp
         ${BIGINT_SOURCES})
 
 target_include_directories(suite_tests PRIVATE src tests)
