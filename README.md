@@ -36,6 +36,10 @@ Il prezzo della base 10^9 è un codice più delicato: serve `uint64_t` per i pro
 - `BigInt(long long)` è implicito: permette `z %= 5` e `x == 0` come con gli int.
 - `explicit operator bool`: `if (x)` e `!x` funzionano, `int i = x;` no. Esiste anche l'unario `+`.
 
+### Overload per `int` o conversione a `BigInt`?
+
+La consegna chiede se fornire overload per gli int o convertire. Ho scelto la **conversione implicita** tramite `BigInt(long long)`: un solo overload per operatore invece di tre (`BigInt`/`BigInt`, `BigInt`/`int`, `int`/`BigInt`) e nessuna ambiguità tra overload. Il prezzo è un `BigInt` temporaneo per ogni operando intero, trascurabile rispetto al costo delle operazioni. Per far funzionare la conversione anche a sinistra (`5 + x`) gli operatori binari sono funzioni non membro (sezione seguente).
+
 ### Operatori: membri e non membri
 
 - **Membri**: gli operatori che modificano l'oggetto (`+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`, `++`, `--`) e gli unari (`-`, `+`, `~`).
@@ -74,9 +78,9 @@ n e m sono il numero di **limb** degli operandi (cifre decimali / 9).
 | `~`, `-` | O(n) |
 | `ToString`, `<<` su stream, `>>` da stream | O(n) |
 
-### Misure indicative
+### Misure indicative (eseguite dall'AI)
 
-Build Release (`-O2`), una sola esecuzione, numeri casuali di 20 000 cifre (circa 2 200 limb); `/` usa un divisore di 10 000 cifre. I valori dipendono dalla macchina: contano i rapporti, non i millisecondi.
+**Queste misure sono state eseguite dall'AI (Claude), non da me.** Ha usato un benchmark scritto per l'occasione, che **non è incluso nel repository**, quindi i numeri non sono riproducibili con i file consegnati. Condizioni: build Release (`-O2`), una sola esecuzione per operazione, numeri casuali di 20 000 cifre (circa 2 200 limb); `/` usa un divisore di 10 000 cifre. Valgono come ordini di grandezza e rapporti tra operazioni, non come tempi assoluti: dipendono dalla macchina.
 
 | Operazione | Tempo |
 |---|---|
@@ -89,7 +93,7 @@ Build Release (`-O2`), una sola esecuzione, numeri casuali di 20 000 cifre (circ
 | `&` | 71 ms |
 | `ToString` | 0.16 ms |
 
-La divisione tra numeri grandi costa circa 20 volte una moltiplicazione, in linea con la costante ~60 della tabella. I bitwise restano i più lenti perché passano per la base 2.
+La divisione tra numeri grandi costa circa 20 volte una moltiplicazione, in linea con la costante ~60 della tabella delle complessità. I bitwise restano i più lenti perché passano per la base 2.
 
 ## Limiti noti
 
