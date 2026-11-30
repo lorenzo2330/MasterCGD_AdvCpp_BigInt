@@ -4,34 +4,97 @@ Lorenzo D'Ambrosio - Progetto per l'esame di Advanced C++ del Master in Computer
 
 Consegna: Design a class (or a class library) to handle unlimited integer operations. Provide the class standard overloaded arithmetic operators. Follow the rules "do as ints do"
 
+## Rappresentazione
+
+Segno + magnitudine in **base 10^9**: ogni limb è un `uint32_t` che contiene 9 cifre decimali, dal meno significativo al più significativo. Invarianti, ripristinate da `CheckZero()` dopo ogni operazione:
+
+- la magnitudine non è mai vuota e non ha limb a zero in testa;
+- lo zero ha magnitudine `{0}` e segno positivo: non esiste "-0".
+
+Copia, move e distruttore sono generati dal compilatore (Rule of Zero): la classe possiede solo un `bool` e un `std::vector`.
+
 ### Compromesso tempo / spazio / accesso alle cifre
 
-| | Scelta attuale (1 cifra decimale per byte) | Alternativa (base 10^9 in `uint32_t`) |
+Ho confrontato la base scelta con la soluzione più ovvia, una cifra decimale per byte.
+
+| | **Scelta attuale: base 10^9 in `uint32_t`** | Alternativa: 1 cifra decimale per `uint8_t` |
 |---|---|---|
-| Accesso alle cifre | O(1), banale | richiede divisioni per potenze di 10 |
-| Parsing / stampa | immediati | più elaborati |
-| Spazio | 1 byte per cifra (~2.4x il minimo teorico) | ~0.45 byte per cifra |
-| Moltiplicazione | O(n·m) con costanti alte | stesso ordine, ~80x meno operazioni elementari |
-| Bitwise | richiedono conversione in base 2 (≈ O(n²)) | idem |
+| Spazio | 4 byte ogni 9 cifre = 0.44 byte/cifra (1.07× il minimo teorico di 0.415) | 1 byte/cifra (2.4× il minimo) |
+| Accesso alla cifra *i* | O(1): limb `i / 9`, poi al massimo 8 divisioni per 10 (`Digit(i)`) | O(1), un solo accesso |
+| Parsing / stampa | O(cifre), a blocchi di 9; la stampa richiede il riempimento con zeri dei limb interni | O(cifre), immediati |
+| `+`, `-` | O(n) con n limb, 9× meno iterazioni | O(n) con n cifre |
+| `*` | O(n·m) con n, m limb: fino a 81× (9²) meno iterazioni del ciclo interno | O(n·m) con n, m cifre |
+| Potenze di 2 (shift, bitwise) | `MulSmall`/`DivSmall` lavorano su 30 bit per passata | una cifra per volta |
 
-### Semantica "come gli int"
-- `/` tronca verso zero, `%` ha il segno del dividendo; vale `a == (a / b) * b + a % b`.
-- `>>` è aritmetico (arrotonda verso −∞); `<<` equivale a `* 2^n`.
+Il prezzo della base 10^9 è un codice più delicato: serve `uint64_t` per i prodotti intermedi e gestire con cura i riporti (vedi i commenti in `DivSmall` e `MulSmall`).
+
+## Semantica "come gli int"
+
+- `/` tronca verso zero, `%` ha il segno del dividendo; vale sempre `a == (a / b) * b + a % b`.
+- `>>` è aritmetico (arrotonda verso -∞, quindi `-7 >> 1 == -4` mentre `-7 / 2 == -3`); `<<` equivale a `* 2^n`.
 - `& | ^ ~` usano il complemento a due con segno esteso all'infinito.
-- Divisione o modulo per zero: `std::domain_error`. Stringa non valida: `std::invalid_argument`.
+- `BigInt(long long)` è implicito: permette `z %= 5` e `x == 0` come con gli int.
 
-## Complessità (n, m = numero di cifre)
+### Eccezioni
+
+| Eccezione | Quando |
+|---|---|
+| `std::invalid_argument` | stringa vuota, senza cifre o con caratteri non numerici; vettore di bit vuoto; negativo che non entra nella larghezza richiesta in `ToFixedComplementTwo` |
+| `std::domain_error` | divisione o modulo per zero; esponente negativo; `ToBase2` di un negativo; larghezza 0 o positivo che non entra in `ToFixedComplementTwo` |
+| `std::length_error` | `pow` con risultato oltre `MaxPowDigits` cifre |
+| `std::out_of_range` | `Digit(i)` con `i >= DigitCount()` |
+
+### Potenza e protezione dal caso "w = pow(w, y)"
+
+`pow(w, y)` con `y ≈ 3.5·10^27` produrrebbe un numero con circa 10^28 cifre: l'algoritmo per quadrature raddoppierebbe la taglia a ogni passo e il programma resterebbe bloccato fino a esaurire la RAM.
+Prima di calcolare, `Pow` stima le cifre del risultato come `esponente · log10(|base|)` e, se superano `BigInt::MaxPowDigits` (1 000 000), lancia `std::length_error`. Le basi 0, 1 e -1 non sono limitate, perché il risultato non cresce mai.
+
+## Complessità
+
+n e m sono il numero di **limb** degli operandi (cifre decimali / 9).
 
 | Operazione | Costo |
 |---|---|
 | `+`, `-`, confronti | O(n) |
-| `*` | O(n·m) |
-| `/`, `%` | O(n·m) |
-| `pow(b, e)` | O(log e) moltiplicazioni |
-| `<<`, `>>` | costo di `*` o `/` per 2^k |
-| `&`, `\|`, `^` | ≈ O(n²) |
+| `++`, `--` | O(1) ammortizzato, O(n) nel caso peggiore (riporto lungo) |
+| `*` | O(n·m) (algoritmo della scuola elementare) |
+| `/`, `%` con divisore di un solo limb (< 10^9) | O(n), tramite `DivSmall` |
+| `/`, `%` con divisore di più limb | O((n−m+1)·m) con costante ~60: per ogni limb del quoziente la cifra si cerca per bisezione (fino a 29 raddoppi e 30 sottrazioni del divisore) |
+| `pow(b, e)` | O(log e) moltiplicazioni; il costo totale è dominato dall'ultima, circa O((n·e)²) |
+| `<<`, `>>` di k bit | O(n·k/30): `MulSmall`/`DivSmall` per 2^30 alla volta |
+| `&`, `\|`, `^` | O(n²): conversione in base 2 (n passate di `DivSmall` da 30 bit) e ritorno |
+| `~`, `-` | O(n) |
+| `ToString`, `<<` su stream, `>>` da stream | O(n) |
 
+### Misure indicative
 
+Build Release (`-O2`), una sola esecuzione, numeri casuali di 20 000 cifre (circa 2 200 limb); `/` usa un divisore di 10 000 cifre. I valori dipendono dalla macchina: contano i rapporti, non i millisecondi.
 
+| Operazione | Tempo |
+|---|---|
+| `+` | 0.006 ms |
+| `*` | 10 ms |
+| `/` (divisore di 10 000 cifre) | 195 ms |
+| `/ 5` | 0.015 ms |
+| `<< 1000` | 0.15 ms |
+| `>> 1000` | 0.47 ms |
+| `&` | 71 ms |
+| `ToString` | 0.16 ms |
 
+La divisione tra numeri grandi costa circa 20 volte una moltiplicazione, in linea con la costante ~60 della tabella. I bitwise restano i più lenti perché passano per la base 2.
 
+## Limiti noti
+
+- Gli operatori sono funzioni membro: `x + 5` compila, `5 + x` no (in corso di modifica).
+- Moltiplicazione e divisione hanno complessità quadratica (niente Karatsuba né Knuth D).
+- `<<` con shift molto grandi alloca di conseguenza (circa shift/30 limb): non c'è un limite, come per `std::vector`.
+
+## Build e test
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/suite_tests
+```
+
+La suite (oltre 6500 controlli) include test fissi, confronti casuali con `long long` (aritmetica, bitwise, shift), identità algebriche su numeri di 40 cifre, i bordi di base 10^9 e i casi di `pow` con guardia. È stata eseguita anche con AddressSanitizer e UBSan, senza segnalazioni.
