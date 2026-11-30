@@ -94,4 +94,26 @@ void RunIoTests()
         T_CHECK(issInvalid.fail());
         T_CHECK_EQ(inVal, BigInt("99"));
     }
+
+    // Accesso alle cifre (posizione 0 = unita')
+    {
+        const BigInt d("42000000000000000007");
+        T_CHECK_EQ(d.DigitCount(), std::size_t(20));
+        T_CHECK_EQ(d.Digit(0), 7u);
+        T_CHECK_EQ(d.Digit(9), 0u);
+        T_CHECK_EQ(d.Digit(18), 2u);
+        T_CHECK_EQ(d.Digit(19), 4u);
+        T_CHECK_THROWS(d.Digit(20));
+
+        T_CHECK_EQ(BigInt("0").DigitCount(), std::size_t(1));
+        T_CHECK_EQ(BigInt("999999999").DigitCount(), std::size_t(9));
+        T_CHECK_EQ(BigInt("1000000000").DigitCount(), std::size_t(10));
+        T_CHECK_EQ(BigInt("-12345").Digit(4), 1u);
+
+        const std::string text = BigInt("9081726354019283746501928374650192837465").ToString();
+        for (std::size_t i = 0; i < text.size(); ++i)
+        {
+            T_CHECK_EQ(BigInt(text).Digit(i), static_cast<unsigned>(text[text.size() - 1 - i] - '0'));
+        }
+    }
 }

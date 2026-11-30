@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 
 BigInt BigInt::operator+(const BigInt& other) const
@@ -36,7 +37,7 @@ BigInt& BigInt::operator+=(const BigInt& other)
 
 BigInt& BigInt::operator++()
 {
-    if (magnitude.size() == 1 && magnitude[0] == 0)
+    if (IsZero())
     {
         sign = false;
         magnitude[0] = 1;
@@ -104,7 +105,7 @@ BigInt& BigInt::operator-=(const BigInt& other)
 
 BigInt& BigInt::operator--()
 {
-    if (magnitude.size() == 1 && magnitude[0] == 0)
+    if (IsZero())
     {
         sign = true;
         magnitude[0] = 1;

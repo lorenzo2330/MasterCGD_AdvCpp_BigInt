@@ -103,16 +103,18 @@ BigInt BigInt::operator<<(std::size_t shift) const
 
 BigInt& BigInt::operator<<=(std::size_t shift)
 {
-    if (shift == 0 || (magnitude.size() == 1 && magnitude[0] == 0))
+    if (shift == 0 || IsZero())
     {
         return *this;
     }
 
     magnitude.reserve(magnitude.size() + (shift / 29) + 1);
 
-    for (std::size_t i = 0; i < shift; ++i)
+    while (shift > 0)
     {
-        Double();
+        const std::size_t chunk = std::min<std::size_t>(shift, SMALL_BITS);
+        MulSmall(1u << chunk);
+        shift -= chunk;
     }
 
     return *this;
@@ -127,30 +129,25 @@ BigInt BigInt::operator>>(std::size_t shift) const
 
 BigInt& BigInt::operator>>=(std::size_t shift)
 {
-    if (shift == 0 || (magnitude.size() == 1 && magnitude[0] == 0))
+    if (shift == 0 || IsZero())
     {
         return *this;
     }
 
-    bool hadRemainder = false;
     const bool wasNegative = sign;
+    bool lostBits = false;      
 
-    for (std::size_t i = 0; i < shift; ++i)
+    while (shift > 0 && !IsZero())
     {
-        if (magnitude.size() == 1 && magnitude[0] == 0)
+        const std::size_t chunk = std::min<std::size_t>(shift, SMALL_BITS);
+        if (DivSmall(1u << chunk) != 0)
         {
-            break;
+            lostBits = true;
         }
-
-        if (!IsEven())
-        {
-            hadRemainder = true;
-        }
-
-        Halve();
+        shift -= chunk;
     }
 
-    if (wasNegative && hadRemainder)
+    if (wasNegative && lostBits)
     {
         --(*this);
     }
@@ -167,19 +164,27 @@ std::vector<bool> BigInt::ToBase2(const BigInt& value)
 
     std::vector<bool> result;
 
-    if (value.magnitude.size() == 1 && value.magnitude[0] == 0)
+    if (value.IsZero())
     {
         result.push_back(false);
         return result;
     }
 
-    result.reserve(value.magnitude.size() * 30);
+    result.reserve(value.magnitude.size() * SMALL_BITS);
     BigInt tmp = value;
 
-    while (!(tmp.magnitude.size() == 1 && tmp.magnitude[0] == 0))
+    while (!tmp.IsZero())
     {
-        result.push_back(!tmp.IsEven());
-        tmp.Halve();
+        const std::uint32_t chunk = tmp.DivSmall(1u << SMALL_BITS);
+        for (unsigned bit = 0; bit < SMALL_BITS; ++bit)
+        {
+            result.push_back(((chunk >> bit) & 1u) != 0);
+        }
+    }
+
+    while (result.size() > 1 && !result.back())
+    {
+        result.pop_back();
     }
 
     return result;
@@ -190,13 +195,20 @@ BigInt BigInt::ToBase10(const std::vector<bool>& value)
     BigInt result;
     result.magnitude.reserve((value.size() / 29) + 1);
 
-    for (std::size_t i = value.size(); i > 0; --i)
+    std::size_t position = value.size();
+    while (position > 0)
     {
-        result.Double();
-        if (value[i - 1])
+        const std::size_t take = std::min<std::size_t>(position, SMALL_BITS);
+
+        std::uint32_t chunk = 0;
+        for (std::size_t i = 0; i < take; ++i)
         {
-            ++result;
+            chunk = (chunk << 1) | (value[position - 1 - i] ? 1u : 0u);
         }
+        position -= take;
+
+        result.MulSmall(1u << take);
+        result += BigInt(static_cast<long long>(chunk));
     }
 
     return result;
@@ -210,7 +222,7 @@ std::vector<bool> BigInt::ToFixedComplementTwo(const BigInt& value, std::size_t 
     BigInt absoluteValue = negative ? -value : value;
     std::vector<bool> result = ToBase2(absoluteValue);
     
-    if (!negative && !(absoluteValue.magnitude.size() == 1 && absoluteValue.magnitude[0] == 0) && result.size() >= size)
+    if (!negative && !(absoluteValue.IsZero()) && result.size() >= size)
     {
         throw std::domain_error("Error: Positive value does not fit in signed width"); 
     }

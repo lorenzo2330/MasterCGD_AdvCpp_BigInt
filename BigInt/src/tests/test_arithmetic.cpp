@@ -1,4 +1,7 @@
 #include "test_common.h"
+#include <limits>
+#include <random>
+#include <string>
 
 void RunArithmeticTests()
 {
@@ -133,4 +136,67 @@ void RunArithmeticTests()
     BigInt incMultiBoundary("999999999999999999");
     T_CHECK_EQ(++incMultiBoundary, BigInt("1000000000000000000"));
     T_CHECK_EQ(--incMultiBoundary, BigInt("999999999999999999"));
+
+    // Divisione con divisore a un solo limb (percorso DivSmall) su dividendi multi-limb
+    T_CHECK_EQ(BigInt("123456789012345678901234567890") / BigInt("1"), BigInt("123456789012345678901234567890"));
+    T_CHECK_EQ(BigInt("123456789012345678901234567890") / BigInt("7"), BigInt("17636684144620811271604938270"));
+    T_CHECK_EQ(BigInt("123456789012345678901234567890") / BigInt("999999999"), BigInt("123456789135802468037"));
+    T_CHECK_EQ(BigInt("123456789012345678901234567890") % BigInt("999999999"), BigInt("37035927"));
+    T_CHECK_EQ(BigInt("123456789012345678901234567890") / BigInt("1000000"), BigInt("123456789012345678901234"));
+    T_CHECK_EQ(BigInt("123456789012345678901234567890") % BigInt("1000000"), BigInt("567890"));
+    T_CHECK_EQ(BigInt("-123456789012345678901234567890") / BigInt("999999999"), BigInt("-123456789135802468037"));
+    T_CHECK_EQ(BigInt("-123456789012345678901234567890") % BigInt("999999999"), BigInt("-37035927"));
+    T_CHECK_EQ(BigInt("-123456789012345678901234567890") / BigInt("-1000000"), BigInt("123456789012345678901234"));
+    T_CHECK_EQ(BigInt("-123456789012345678901234567890") % BigInt("-1000000"), BigInt("-567890"));
+    T_CHECK_EQ(BigInt("123456789012345678901234567890") / BigInt("-999999999"), BigInt("-123456789135802468037"));
+    T_CHECK_EQ(BigInt("123456789012345678901234567890") % BigInt("-999999999"), BigInt("37035927"));
+    {
+        std::mt19937_64 rng(2024);
+        for (int i = 0; i < 200; ++i)
+        {
+            std::string digits(1 + rng() % 60, '0');
+            for (char& c : digits) { c = static_cast<char>('0' + rng() % 10); }
+            BigInt a(digits);
+            if (rng() % 2) { a = -a; }
+            BigInt d(static_cast<long long>(1 + rng() % 999999999));
+            T_CHECK_EQ((a / d) * d + a % d, a);
+            T_CHECK(BigInt(0) <= (a % d) * (a < BigInt(0) ? BigInt(-1) : BigInt(1)));
+            T_CHECK((a % d) * (a < BigInt(0) ? BigInt(-1) : BigInt(1)) < d);
+        }
+    }
+
+    // pow libera e guardia su risultati troppo grandi
+    T_CHECK_EQ(pow(BigInt("569"), BigInt("10")), BigInt("3557317787532197520747154801"));
+    T_CHECK_EQ(pow(BigInt("2"), BigInt("100")), BigInt("1267650600228229401496703205376"));
+    T_CHECK_EQ(pow(BigInt("569"), 10), BigInt("569").Pow(10));
+    T_CHECK_EQ(pow(BigInt("7"), BigInt("0")), BigInt("1"));
+    T_CHECK_EQ(pow(BigInt("0"), BigInt("0")), BigInt("1"));
+    T_CHECK_EQ(pow(BigInt("-2"), BigInt("5")), BigInt("-32"));
+    T_CHECK_THROWS(pow(BigInt("2"), BigInt("-1")));
+
+    const auto throwsLengthError = [](auto fn)
+    {
+        try { fn(); } catch (const std::length_error&) { return true; } catch (...) {}
+        return false;
+    };
+    const auto throwsDomainError = [](auto fn)
+    {
+        try { fn(); } catch (const std::domain_error&) { return true; } catch (...) {}
+        return false;
+    };
+    T_CHECK(throwsDomainError([] { pow(BigInt("2"), BigInt("-1")); }));
+
+    // Caso della consegna: w = pow(w, y) deve fallire subito, non bloccarsi
+    T_CHECK(throwsLengthError([] { pow(BigInt("348734834853836786386736"), BigInt("3557317787532197520747154801")); }));
+    T_CHECK(throwsLengthError([] { BigInt(10).Pow(BigInt::MaxPowDigits + 1); }));
+    T_CHECK(throwsLengthError([] { BigInt(2).Pow(std::numeric_limits<std::size_t>::max()); }));
+    T_CHECK(throwsLengthError([] { pow(BigInt("2"), BigInt("1000000000000000000")); }));   // esponente a 3 limb
+
+    // Basi 0, 1, -1 non sono mai limitate, qualunque sia l'esponente
+    const BigInt hugeOdd("3557317787532197520747154801");
+    const BigInt hugeEven("3557317787532197520747154800");
+    T_CHECK_EQ(pow(BigInt("1"), hugeOdd), BigInt("1"));
+    T_CHECK_EQ(pow(BigInt("0"), hugeOdd), BigInt("0"));
+    T_CHECK_EQ(pow(BigInt("-1"), hugeOdd), BigInt("-1"));
+    T_CHECK_EQ(pow(BigInt("-1"), hugeEven), BigInt("1"));
 }

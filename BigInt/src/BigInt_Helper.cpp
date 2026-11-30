@@ -1,6 +1,8 @@
 #include "BigInt.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <stdexcept>
 
 
@@ -152,9 +154,23 @@ std::uint32_t BigInt::BasicDivision(BigInt& dividend, const BigInt& divisor)
 
 BigInt BigInt::DivMod(const BigInt& dividend, const BigInt& divisor, BigInt& remainder)
 {
-    if (divisor.magnitude.size() == 1 && divisor.magnitude[0] == 0)
+    if (divisor.IsZero())
     {
         throw std::domain_error("Error: Division by zero");
+    }
+
+    if (divisor.magnitude.size() == 1)
+    {
+        BigInt quotient = dividend;
+        const std::uint32_t rest = quotient.DivSmall(divisor.magnitude[0]);
+        quotient.sign = !dividend.sign != !divisor.sign;
+        quotient.CheckZero();
+
+        remainder = BigInt(static_cast<long long>(rest));
+        remainder.sign = dividend.sign;
+        remainder.CheckZero();
+
+        return quotient;
     }
 
     BigInt quotient;
@@ -168,7 +184,7 @@ BigInt BigInt::DivMod(const BigInt& dividend, const BigInt& divisor, BigInt& rem
 
     for (std::size_t i = dividend.magnitude.size(); i > 0; --i)
     {
-        if (!(current.magnitude.size() == 1 && current.magnitude[0] == 0))
+        if (!current.IsZero())
         {
             current.magnitude.insert(current.magnitude.begin(), 0);
         }
@@ -198,6 +214,17 @@ void BigInt::SameSize(std::vector<bool>& first, std::vector<bool>& second)
 
 BigInt BigInt::Pow(std::size_t exponent) const
 {
+    if (exponent == 0) { return BigInt(1); }
+
+    BigInt unit;
+    if (PowOfUnit((exponent & 1u) != 0, unit)) { return unit; }
+
+    const long double estimatedDigits = static_cast<long double>(exponent) * Log10Approx();
+    if (estimatedDigits > static_cast<long double>(MaxPowDigits))
+    {
+        throw std::length_error("Error: BigInt::Pow result exceeds MaxPowDigits digits");
+    }
+
     BigInt result(1);
     BigInt base = *this;
 
@@ -220,26 +247,53 @@ BigInt BigInt::Pow(const BigInt& exponent) const
         throw std::domain_error("Error: Negative exponent in BigInt::Pow");
     }
 
-    BigInt result(1);
-    BigInt base = *this;
-    BigInt exp = exponent;
+    if (exponent.IsZero()) { return BigInt(1); }
 
-    while (!(exp.magnitude.size() == 1 && exp.magnitude[0] == 0))
+    BigInt unit;
+    if (PowOfUnit(!exponent.IsEven(), unit)) { return unit; }
+
+    if (exponent.magnitude.size() > 2)
     {
-        if (!exp.IsEven())
-        {
-            result *= base;
-        }
-
-        exp.Halve();
-
-        if (!(exp.magnitude.size() == 1 && exp.magnitude[0] == 0))
-        {
-            base *= base;
-        }
+        throw std::length_error("Error: BigInt::Pow exponent too large");
     }
 
-    return result;
+    std::uint64_t small = exponent.magnitude[0];
+    if (exponent.magnitude.size() == 2)
+    {
+        small += static_cast<std::uint64_t>(exponent.magnitude[1]) * BASE;
+    }
+
+    if (small > std::numeric_limits<std::size_t>::max())
+    {
+        throw std::length_error("Error: BigInt::Pow exponent too large");
+    }
+
+    return Pow(static_cast<std::size_t>(small));
+}
+
+bool BigInt::PowOfUnit(bool oddExponent, BigInt& result) const
+{
+    if (magnitude.size() != 1 || magnitude[0] > 1) { return false; }
+
+    if (IsZero())
+    {
+        result = BigInt();
+    }
+    else
+    {
+        result = (sign && oddExponent) ? BigInt(-1) : BigInt(1);
+    }
+    return true;
+}
+
+double BigInt::Log10Approx() const
+{
+    double top = magnitude.back();
+    if (magnitude.size() > 1)
+    {
+        top += magnitude[magnitude.size() - 2] / static_cast<double>(BASE);
+    }
+    return std::log10(top) + static_cast<double>((magnitude.size() - 1) * BASE_DIGITS);
 }
 
 BigInt BigInt::PowerOfTwo(std::size_t number)
@@ -249,53 +303,35 @@ BigInt BigInt::PowerOfTwo(std::size_t number)
     return result;
 }
 
-void BigInt::Double()
+void BigInt::MulSmall(std::uint32_t factor)
 {
-    if (magnitude.empty() || (magnitude.size() == 1 && magnitude[0] == 0))
-    {
-        sign = false;
-        magnitude.assign(1, 0);
-        return;
-    }
-
     std::uint64_t carry = 0;
     for (std::size_t i = 0; i < magnitude.size(); ++i)
     {
-        const std::uint64_t current = static_cast<std::uint64_t>(magnitude[i]) * 2u + carry;
+        const std::uint64_t current = static_cast<std::uint64_t>(magnitude[i]) * factor + carry;
         magnitude[i] = static_cast<std::uint32_t>(current % BASE);
         carry = current / BASE;
     }
 
-    if (carry > 0)
+    while (carry > 0)
     {
-        magnitude.push_back(static_cast<std::uint32_t>(carry));
+        magnitude.push_back(static_cast<std::uint32_t>(carry % BASE));
+        carry /= BASE;
     }
 }
 
-void BigInt::Halve()
+std::uint32_t BigInt::DivSmall(std::uint32_t divisor)
 {
-    if (magnitude.empty() || (magnitude.size() == 1 && magnitude[0] == 0))
-    {
-        sign = false;
-        magnitude.assign(1, 0);
-        return;
-    }
-
-    std::uint64_t carry = 0;
+    std::uint64_t rest = 0;
     for (std::size_t i = magnitude.size(); i > 0; --i)
     {
-        const std::size_t idx = i - 1;
-        const std::uint64_t current = carry * BASE + static_cast<std::uint64_t>(magnitude[idx]);
-        magnitude[idx] = static_cast<std::uint32_t>(current / 2u);
-        carry = current % 2u;
-    }
-
-    while (magnitude.size() > 1 && magnitude.back() == 0)
-    {
-        magnitude.pop_back();
+        const std::uint64_t current = rest * BASE + magnitude[i - 1];
+        magnitude[i - 1] = static_cast<std::uint32_t>(current / divisor);
+        rest = current % divisor;
     }
 
     CheckZero();
+    return static_cast<std::uint32_t>(rest);
 }
 
 BigInt BigInt::Abs(const BigInt& value)
@@ -345,6 +381,11 @@ unsigned int BigInt::Digit(std::size_t position) const
     return value % 10u;
 }
 
+
+bool BigInt::IsZero() const
+{
+    return magnitude.size() == 1 && magnitude[0] == 0;
+}
 
 bool BigInt::IsEven() const
 {

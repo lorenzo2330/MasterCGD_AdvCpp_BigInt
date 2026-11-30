@@ -102,4 +102,35 @@ void RunBitwiseTests()
     BigInt multi("12345678901234567890");
     T_CHECK_EQ(((multi << 64) >> 64), multi);
     T_CHECK_EQ(((-multi << 64) >> 64), -multi);
+
+    // Shift a blocchi di 30 bit: confini 29/30/31/59/60/61/90 (2^s calcolato con Pow, indipendente da <<)
+    for (const std::size_t s : {1u, 29u, 30u, 31u, 59u, 60u, 61u, 90u, 200u})
+    {
+        const BigInt p = BigInt(2).Pow(s);
+        T_CHECK_EQ(BigInt(1) << s, p);
+        T_CHECK_EQ(p >> s, BigInt(1));
+        T_CHECK_EQ((p - 1) >> s, BigInt(0));
+        T_CHECK_EQ((-p) >> s, BigInt(-1));
+        T_CHECK_EQ((-p - 1) >> s, BigInt(-2));
+        T_CHECK_EQ((-p + 1) >> s, BigInt(-1));
+        T_CHECK_EQ(BigInt(-5) << s, BigInt(-5) * p);
+        T_CHECK_EQ(BigInt("12345678901234567890") << s, BigInt("12345678901234567890") * p);
+        T_CHECK_EQ((BigInt("12345678901234567890") * p) >> s, BigInt("12345678901234567890"));
+    }
+
+    // ToBase2: lunghezza esatta attorno ai confini dei blocchi da 30 bit, e round trip
+    for (const std::size_t s : {1u, 29u, 30u, 31u, 59u, 60u, 61u, 90u})
+    {
+        const BigInt p = BigInt(2).Pow(s);
+        const std::vector<bool> bitsPow = BigInt::ToBase2(p);
+        T_CHECK_EQ(bitsPow.size(), s + 1);
+        T_CHECK(bitsPow.back());
+        T_CHECK_EQ(BigInt::ToBase10(bitsPow), p);
+
+        const std::vector<bool> bitsMax = BigInt::ToBase2(p - 1);
+        T_CHECK_EQ(bitsMax.size(), s);
+        T_CHECK_EQ(BigInt::ToBase10(bitsMax), p - 1);
+    }
+    T_CHECK_EQ(BigInt::ToBase2(BigInt("0")).size(), std::size_t(1));
+    T_CHECK_EQ(BigInt::ToBase10(std::vector<bool>()), BigInt("0"));
 }
